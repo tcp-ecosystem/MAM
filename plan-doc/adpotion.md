@@ -19,7 +19,7 @@ the plan should exploit it, not rebuild it.
 
 | Asset | State | Evidence |
 |-------|-------|----------|
-| `mam` CLI, 50 commands | Shipped | `cli/src/index.ts` |
+| `mam` CLI, 52 top-level entries (51 commands + `help`) | Shipped | `cli/src/index.ts`; aliases included |
 | `mam convert <file>` (AGENTS.md/CLAUDE.md → `.mam`) | **Shipped, tested** | `cli/src/commands/convert.ts`, 17 test references |
 | `mam validate`, `mam run`, `mam smoke`, `mam doctor` | Shipped | CLI command catalogue |
 | `mam validate <dir>` (recursive `.mam` + `.mam.md`) | **Shipped, tested** | all 232 repo modules pass in one command; FM002 50-line false-positive fixed (`a6c5abd`) |
@@ -28,6 +28,10 @@ the plan should exploit it, not rebuild it.
 | `mam publish` to the Hub (file or folder) | **Rewritten onto the real Hub API** | `POST /modules` files-map publish, `GET/DELETE /modules/:name` (`ae078c0`) |
 | Multi-ecosystem fan-out (`--targets npm,python,github`) | **Shipped, tested (dry-run)** | `cli/src/commands/publish-targets.ts`; npm target passes a real `npm pack --dry-run` (`ae078c0`) |
 | 16 compiler targets | Shipped | `compiler/src/` |
+| Native code-block runtime | **Shipped, hardened, tested** | Python, JS/TS, Shell, PowerShell, Go, Rust; filtered env, project-root cwd, process-tree timeout, 1 MiB cap; 16 code-block tests; `docs/guides/codeblocks.md`; `modules/examples/multilang/` |
+| Language Interoperability Runtime (LIR) | **Shipped, tested, documented** | Python and Node external files; `mam lir probe\|list\|invoke`, `LIR001`, policy/audit, 20 runtime tests; `docs/architecture/LIR.md`; `modules/examples/interop/` |
+| Language SDKs | Shipped directories | 12 SDK directories: shared core, JS/TS npm packages, plus C, C++, C#, Go, Java, Python, Ruby, Rust, SQL |
+| Editor integrations | Shipped packages | 14 integrations under `desktop-extension/`; VS Code package `2.0.22` |
 | 30 publishable npm packages @ 2.0.0 | **Staged — NOT on public npm yet** | public API returns 404 for `@mam/cli` (verified Oct 23, 2026); preflight green, blocked only on the granular npm token |
 | MAM Hub on a permanent domain | Live | `mam-hub.onrender.com`, 19 example modules seeded @ 2.0.0 (verified via `GET /modules`) |
 | VS Code extension — Open VSX | **Live — 556 downloads** | extension v2.0.0 published Oct 7, 2026; count read from the Open VSX API Oct 23, 2026 |

@@ -112,20 +112,77 @@ found that npm was silently dropping because their paths started with `./` —
 tarballs. `pnpm preflight:publish` now checks auth, `@mam` scope membership,
 build artifacts, bin targets and version collisions before anything uploads.
 
+## 🏆 2026-12-22 — Native Multi-Language Code Blocks
+
+`mam run` now executes code blocks embedded in `.mam` documents in their native
+runtime, with a normalized result shape across languages.
+
+| Capability | Evidence |
+|------------|----------|
+| Languages | Python, JavaScript/TypeScript (Node type stripping), Shell (bash/sh), PowerShell, Go, Rust |
+| Execution model | One process per language section; same-language `## Tests` and `## Examples` run together; `output.execution` for one language, `output.executions` for many |
+| Hardening | Allowlisted child environment, project-root cwd, process-tree timeout, 1 MiB per-stream output cap, runtime override envs; explicitly **not a sandbox** |
+| Module resolution | Node temp file in project root (relative and `node_modules` imports work); Python adds project root to `sys.path` |
+| Docs | `docs/guides/codeblocks.md`, `docs/specification/codeblocks.md`, `docs/index.md` |
+| Example | `modules/examples/multilang/` (Python + JavaScript, `input.json`, contracts, twins) |
+| Verification | `codeblock-runtime.test.ts`: **16/16**; 27 example folders / 83 `.mam` files, twins identical, **83/83** run; commit `bb960b8` |
+
+Go/Rust/Bash adapters were contract-tested with a deterministic mock runner;
+their toolchains were unavailable or broken on the authoring machine. PowerShell,
+Python, and Node/JS/TS were executed for real.
+
+## 🏆 2026-10-25 — `mam new` Finds Every Template
+
+`mam new` now searches both repository template layouts
+(`modules/templates/<type>/<type>.mam.md`) and the flat `templates/init/` bundle
+shipped with the CLI. `api` aliases the interface template, unknown types set
+`process.exitCode = 1` instead of terminating the process, and generated
+`.mam`/`.mam.md` files remain byte-identical. **7/7** command tests pass.
+Commit `f9f7028`.
+
+## 🏆 2026-10-24 — Language Interoperability Runtime (LIR)
+
+`@mam/runtime/lir` lets a native MAM system invoke external Python and Node
+(JavaScript/TypeScript) files through a subprocess JSON boundary. The registry
+enforces language/id allowlists, `process:spawn`, permissions, path containment
+with realpath checks, filtered env, process-tree timeout, output caps, and an
+audit record. `mam lir probe|list|invoke` and `mam run` composition (`inputFrom`)
+shipped, with `LIR001`, `docs/architecture/LIR.md`, and the Python → TypeScript
+`modules/examples/interop/` example. Runtime LIR tests **20/20** verified
+2026-12-22. Commit `c948139`.
+
 ## Running Totals
 
-Verified by running the suites, not by summing the docs:
+Verified by running the suites (or by direct inventory where noted), not by
+summing the docs:
 
-- **Tests:** 4,039 passing across 30 packages (29 green; `registry/server`
-  has a Windows `ENOTEMPTY` cleanup flake)
+- **Tests:** 4,039-passing baseline (2026-10-07, 30 packages; `registry/server`
+  had a Windows `ENOTEMPTY` cleanup flake). Later targeted suites: runtime LIR
+  20/20, CLI code blocks 16/16, `mam new` 7/7, examples 83/83 run.
 - **Packages:** 31 leaf workspace packages (30 publishable + 1 private)
-- **CLI:** 50 commands (+ aliases)
-- **Templates/examples:** 19 type folders each
-- **Registry modules live:** 20 (19 seeded + 1 first publish)
+- **CLI:** 52 top-level entries (51 commands plus `help`; aliases included)
+- **Templates/examples:** 19 template folders; 27 example folders / 83 `.mam`
+  files with byte-identical `.mam.md` twins
+- **SDKs:** 12 directories (`sdk/core`, `sdk/javascript`, `sdk/typescript`,
+  plus C, C++, C#, Go, Java, Python, Ruby, Rust, SQL)
+- **Editors:** 14 integrations under `desktop-extension/`
+- **Docs:** 41 files under `docs/` (including `docs/index.html`; no published
+  stable URL yet)
+- **Registry modules live:** 20 (last verified October 2026)
 
 ## Open Threads (not ours to close today)
 
-- Linguist adoption → 200 public repos (registry + templates + 426 extension
-  downloads working on it; evidence file: `language-recognition.md`)
-- VPS + custom domain → when funded (Render free holds the launch now)
-- Multi-process store locking, `getRecent` ranking → accepted limitations
+- Public npm release of the 30 publishable packages is blocked on a granular
+  token with 2FA bypass; `@mam/*` still returns 404 publicly (checked Oct 2026)
+- Docs site hosting/stable URL (GitHub Pages) not published; material exists
+- README before/after comparison, demo recording, outreach, and standalone
+  template repos remain open
+- External adoption measurement and Linguist PR (~200 public repos gate);
+  see `language-recognition.md` (its checkboxes contain stale Oct entries)
+- `spec/schema/examples/{valid,invalid}` directories are still absent
+- Real Go/Rust/Bash code-block runs need machines with those toolchains;
+  adapters are implemented and mock-tested
+- VPS + custom domain -> when funded (Render free holds the launch now)
+- Multi-process store locking, `getRecent` ranking -> accepted limitations
+- Full all-package test rerun after LIR/code-block additions (host Vitest
+  collection timed out; targeted suites green)

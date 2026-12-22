@@ -322,7 +322,7 @@ Human Intent
 | Transformer | ✅ Complete | Included in compiler |
 | Runtime (V1) | ✅ Complete | 487 tests |
 | **V2 Runtime** | ✅ Complete | **22/22 engines, ~11,000 lines** |
-| CLI | ✅ Complete | 45 commands (+ aliases) |
+| CLI | ✅ Complete | 52 top-level entries (51 commands plus `help`; aliases included) |
 | Validator | ✅ Complete | 130+ tests |
 | LSP | ✅ Complete | 65 tests |
 | Package Manager | ✅ Complete | 45+ tests |
@@ -338,7 +338,7 @@ Human Intent
 | **Project Composition** | ✅ Complete | `mam.toml` + project-aware commands |
 | **Templates / Examples** | ✅ Complete | 19 type folders each |
 
-**Total: 58 workspace packages, 7,000+ tests across 264 files, all passing**
+**Total: 31 leaf workspace packages (30 publishable + 1 private); 4,039-test baseline verified 2026-10-07, plus later LIR/code-block targeted suites (full all-package total not recomputed)**
 
 ### V2 Runtime Engines (22/22)
 

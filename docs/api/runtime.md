@@ -6,7 +6,12 @@
 
 ## Overview
 
-The runtime executes MAM modules in sandboxed environments. This reference covers all public APIs.
+The runtime executes MAM modules natively by default. Native code blocks use
+subprocess hardening (filtered environment, project-root cwd, process-tree
+timeout, output cap) and are **not** sandboxed; see the
+[Code Blocks Guide](../guides/codeblocks.md). External Python/Node files run
+through LIR; see [LIR](../architecture/LIR.md). The `Sandbox` interface and
+`sandboxType` fields below describe the opt-in legacy `--sandbox` layer.
 
 ---
 

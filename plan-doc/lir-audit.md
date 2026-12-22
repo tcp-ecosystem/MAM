@@ -1,7 +1,13 @@
 # LIR Phase 0 Audit
 
 > Date: 2026-10-24
+> Updated: 2026-12-22
 > Scope: `plan-doc/Mam-LIR.md` implementation readiness.
+>
+> **Status: implemented and verified.** LIR remains the external-file
+> interoperability runtime (`Python` and `Node` adapters). Native embedded code
+> blocks are a separate execution path in `cli/src/commands/codeblock-runtime.ts`;
+> both share hardened process primitives exported from `@mam/runtime/lir`.
 
 ## Existing reusable interfaces
 
@@ -70,6 +76,7 @@ native module that point at external host-language files.
 |-------|--------|
 | `runtime/src/lir/` | types, errors, process runner, manifest parser, registry, Python + Node adapters |
 | `runtime/src/index.ts`, `runtime/package.json` | public exports and `./lir` subpath |
+| `runtime/src/lir/index.ts` | public `runProcess`/`filterEnvironment` primitives reused by native code blocks |
 | `cli/src/commands/lir.ts`, `cli/src/index.ts` | `mam lir probe\|list\|invoke` |
 | `cli/src/commands/run.ts` | ordered LIR execution, `inputFrom`, dry-run listing, error aggregation |
 | `cli/src/commands/validate.ts` | `LIR001` declaration rule |
@@ -78,10 +85,19 @@ native module that point at external host-language files.
 
 ## Verification
 
-- `runtime`: 513/513 tests (20 LIR).
-- `cli`: 93/93 tests (4 LIR command, 4 run integration, 7 new command).
-- Example: Python 3/3, Node 2/2; both `.mam` files and twins validate 0/0/0
-  and run successfully. All examples: 81/81 validate clean, 81/81 run with
-  their declared inputs.
-- JSON contract: `--format json` stdout parses as JSON; observability remains
-  on stderr.
+Verified 2026-12-22 on the current tree:
+
+- `runtime/tests/lir.test.ts`: **20/20** (the historical full-runtime baseline is
+  **513/513**; the full suite was not repeated for this audit).
+- `cli` targeted runs: `lir` command **4/4** (20s per-test timeout),
+  `new` command **7/7**, new `codeblock-runtime.test.ts` **16/16**.
+  The full CLI suite was not repeated end-to-end because Vitest collection
+  exceeded the host command timeout; this is a verification gap, not a known
+  LIR failure.
+- Examples: **27** folders, **83** `.mam` files, all `.mam.md` twins
+  byte-identical; all **83/83** run successfully with sample inputs. The
+  `interop` example still passes Python 3/3 and Node 2/2.
+- JSON contract: `mam lir invoke --format json` and `mam run --format json`
+  keep JSON on stdout; observability remains on stderr.
+- Native code blocks are tested separately in `docs/guides/codeblocks.md` and
+  `plan-doc/current-state.md`; LIR does not invoke `.mam` code blocks.

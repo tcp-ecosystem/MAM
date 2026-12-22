@@ -334,18 +334,26 @@ The system uses a multi-layered error handling approach:
 
 ## Security Model
 
-### Sandboxing
+### Native Execution Is Not a Sandbox
 
-All code execution happens in sandboxes:
-- Process isolation
-- Memory limits
-- CPU time limits
-- Network restrictions
-- Filesystem restrictions
+The default `mam run` path does **not** sandbox code. Native code blocks
+(`cli/src/commands/codeblock-runtime.ts`) and LIR implementations
+(`runtime/src/lir/`) run as local subprocesses with fixed executables and
+argument arrays, project-root cwd, filtered environments, process-tree
+timeouts, and output caps, but they retain the invoking user's filesystem,
+network, and process permissions. Only run trusted `.mam` modules; use
+OS-level isolation for untrusted code.
+
+The legacy `--sandbox process|vm|docker` option is an explicit opt-in. The
+sandbox/memory/network claim that used to appear here applied to that legacy
+layer, not to native execution. See
+[Code Blocks Guide](../guides/codeblocks.md) and
+[LIR](../architecture/LIR.md).
 
 ### Permission System
 
-Modules declare required permissions:
+Modules declare required permissions (reserved metadata; native `mam run` does
+not enforce code-block permission declarations):
 
 ```yaml
 permissions:

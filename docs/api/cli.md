@@ -6,7 +6,7 @@
 
 ## Overview
 
-The CLI provides command-line tools for working with MAM modules. This reference covers all commands and options.
+The CLI provides command-line tools for working with MAM modules. This reference covers the core commands and options; run `mam --help` for the current full list (51 commands plus `help`, with aliases).
 
 ---
 
@@ -270,18 +270,73 @@ mam publish [options]
 
 ### mam run
 
-Run module.
+Run a `.mam` module natively, or the project entry when inside a `mam.toml`
+project.
 
 ```bash
-mam run <file> [options]
+mam run [file] [options]
 ```
 
 **Options:**
 
 | Option | Description |
 |--------|-------------|
-| `--input <data>` | Input data (JSON) |
-| `--section <name>` | Specific section to run |
+| `-i, --inputs <inputs>` | Input JSON string or `@file.json` |
+| `-t, --timeout <timeout>` | Execution timeout in ms (default `30000`) |
+| `--target <target>` | Execution target (`python`, `javascript`, `go`, `rust`) |
+| `--sandbox <sandbox>` | Opt-in legacy sandbox (`process`, `vm`, `docker`) |
+| `--env <env>` | Environment variables (`KEY=VALUE,...`) |
+| `--memory-limit <limit>` | Memory limit in MB (default `256`) |
+| `--no-validate` | Skip validation before execution |
+| `--no-memory` | Disable memory/context persistence |
+| `-v, --verbose` | Verbose output |
+| `-f, --format <format>` | `text` or `json` (default `text`) |
+| `--dry-run` | Show execution plan without running |
+
+Native execution runs embedded code blocks (Python, JavaScript/TypeScript,
+Shell, PowerShell, Go, Rust) and any declared LIR implementations. The
+single-language result is under `output.execution`; multi-language results are
+also listed in `output.executions`. `--format json` keeps stdout JSON-only;
+observability goes to stderr. Code blocks are subprocess-hardened but **not
+sandboxed**; see the [Code Blocks Guide](../guides/codeblocks.md).
+
+---
+
+### mam lir
+
+Inspect and invoke external (host-language) implementations declared under
+frontmatter `implementations:`. LIR supports Python and Node
+(JavaScript/TypeScript).
+
+```bash
+mam lir probe [--language python|javascript|typescript] [--format json]
+mam lir list <file> [--format json]
+mam lir invoke <file> <id> [--input <json|@file>] [--timeout <ms>] [--format json]
+```
+
+`mam run` composes declared implementations in document order and supports
+`inputFrom` envelopes. See [LIR](../architecture/LIR.md).
+
+---
+
+### mam new
+
+Create a `.mam` module plus its byte-identical `.mam.md` twin from a template.
+
+```bash
+mam new <type> <name> [options]
+```
+
+**Options:**
+
+| Option | Description |
+|--------|-------------|
+| `-d, --dir <dir>` | Output directory |
+| `--force` | Overwrite existing files |
+| `-q, --quiet` | Suppress non-essential output |
+
+Template lookup searches the repository layout (`modules/templates`) and the
+flat CLI bundle (`templates/init`). `api` aliases the interface template.
 
 ---
 

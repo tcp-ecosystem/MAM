@@ -18,12 +18,17 @@ criteria for external users of MAM.
 >   5-command quickstart in the README.
 > - Reuse: `mam install <module>` from the live Hub verified end-to-end
 >   (resolve → download → extract → integrity lockfile).
+> - Runtime: native code blocks execute Python, JavaScript/TypeScript, Shell,
+>   PowerShell, Go, and Rust with hardened subprocesses; LIR invokes external
+>   Python and Node implementations. Example corpus: 27 folders / 83 `.mam`
+>   files, 83/83 run; 12 SDK directories; 14 editor integrations.
 > - Publish: `mam publish` to the Hub rewritten onto the Hub's real API
 >   (module or folder), with ecosystem fan-out to npm / Python / GitHub
 >   (`--targets`) shipped in dry-run; real external uploads pending the
 >   user's npm/gh tokens.
-> - Not yet: public npm `@mam/*` release (404 verified 2026-10-23), docs
->   site URL, template repos, external-repo measurement.
+> - Not yet: public npm/PyPI releases (404 verified 2026-10-23), docs
+>   site URL, template repos, external-repo measurement, and
+>   `spec/schema/examples/{valid,invalid}`.
 > - Reference surface: the `awesome-mam` library is **complete** — five
 >   levels plus executable templates, CI gates, docs and PR/issue
 >   templates (17 authored files + twins; 193/193 harness cases, 34 files

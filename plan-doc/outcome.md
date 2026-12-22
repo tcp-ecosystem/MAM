@@ -1,5 +1,12 @@
 # MAM Outcome Assessment
 
+> **Historical snapshot (2026-09-08).** Most blockers and gaps below have since
+> been closed: CI/workflows, LICENSE, docs material, examples, SDKs, registry
+> deployment, and the VS Code extension now exist. The live audit is
+> [current-state.md](current-state.md), section "Plan & Documentation Audit
+> (2026-12-22)". Still open: public npm release, docs site URL,
+> `spec/schema/examples/{valid,invalid}`, and external outreach.
+
 > **Generated:** 2026-09-08 | **Codebase:** C:\Users\USER\LifeJiggy\Prompt_AI-Support\MAM
 
 ---

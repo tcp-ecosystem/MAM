@@ -352,14 +352,15 @@ interface ExecutionContext {
 }
 ```
 
-### Sandboxing
+### Execution Isolation and Trust Boundary
 
-All code execution happens in sandboxes:
-- Process isolation
-- Memory limits
-- CPU time limits
-- Network restrictions
-- Filesystem restrictions
+Native `mam run` executes code blocks and LIR implementations as local
+subprocesses. It applies filtered environments, project-root cwd, timeouts
+with process-tree termination, and output caps, but **not** OS sandboxing:
+processes retain the invoking user's filesystem, network, and process
+permissions. Legacy `--sandbox` mode is opt-in. See
+[Code Blocks Specification](./codeblocks.md) and
+[LIR Architecture](../architecture/LIR.md).
 
 ### Output Formats
 

@@ -224,8 +224,8 @@ permissions:
 
 ## CLI Commands
 
-The complete catalogue (45 commands; `mam help` prints this).
-Aliases: `eco` → `ecosystem`, `viz` → `visualize`, `fmt` → `format`.
+The complete catalogue (52 top-level entries: 51 commands plus `help`; `mam help` prints this).
+Aliases: `exec` → `execute`, `fmt` → `format`, `viz` → `visualize`, `i` → `install`, `eco` → `ecosystem`, `bench` → `benchmark`.
 
 ### Project & Module Management
 
@@ -237,7 +237,8 @@ Aliases: `eco` → `ecosystem`, `viz` → `visualize`, `fmt` → `format`.
 | `mam convert <file>` | Convert an existing markdown agent spec to a valid `.mam` module (`-o`, `--dry-run`, `--json`) |
 | `mam build [file]` | Build a module, or the whole project when no file |
 | `mam compile <file> -t <target>` | Compile to a target language |
-| `mam run [file]` | Run a module or the project entry natively (no compiler) |
+| `mam run [file]` | Run a module or the project entry natively (no compiler); embedded code blocks and LIR implementations execute |
+| `mam lir probe\|list\|invoke` | Inspect or invoke external Python/Node implementations declared in frontmatter |
 | `mam execute <file>` | Execute module (v1 compat) |
 | `mam validate [file\|dir]` | Validate a module, the whole project, or a directory tree of `.mam`/`.mam.md` files |
 | `mam lint <file>` | Lint module for issues |
@@ -250,7 +251,6 @@ Aliases: `eco` → `ecosystem`, `viz` → `visualize`, `fmt` → `format`.
 | `mam snapshot <file>` | Create module snapshot |
 | `mam benchmark <file>` | Benchmark parsing and execution |
 | `mam migrate <file>` | Migrate v1 to v2 |
-| `mam project` | Project-scoped operations |
 
 ### Development & Inspection
 
@@ -307,6 +307,7 @@ Aliases: `eco` → `ecosystem`, `viz` → `visualize`, `fmt` → `format`.
 | `mam system` | Show wired engines |
 | `mam optimize <file>` | Optimize prompt token usage |
 | `mam version` | Show or update version |
+| `mam help [topic]` | Show the command catalogue or help for a topic |
 
 ---
 

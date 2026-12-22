@@ -1,12 +1,26 @@
 # Runtime Architecture
 
-> **How MAM executes modules in sandboxed environments.**
+> **How MAM executes `.mam` modules: native execution by default, opt-in legacy sandboxes.**
 
 ---
 
 ## Overview
 
-The runtime engine executes MAM modules in isolated, sandboxed environments. It manages execution contexts, memory, and output formats.
+`mam run` executes `.mam` / `.mam.md` modules natively through the V2 runtime.
+Two execution paths are layered on top:
+
+- **Native code blocks** (`cli/src/commands/codeblock-runtime.ts`): Python,
+  JavaScript/TypeScript, Shell, PowerShell, Go, and Rust sections run in their
+  own subprocesses with filtered environments, project-root cwd, process-tree
+  timeouts, and a 1 MiB per-stream output cap. This is **not a sandbox**; see
+  the [Code Blocks Guide](../guides/codeblocks.md).
+- **LIR** (`@mam/runtime/lir`): external Python and Node implementation files
+  declared under frontmatter `implementations:`; see
+  [LIR](../architecture/LIR.md).
+
+The legacy `--sandbox process|vm|docker` mode is opt-in and is not what the
+default native path uses. The context and sandbox interfaces below describe that
+legacy layer and remain for API compatibility.
 
 ---
 
@@ -85,9 +99,11 @@ interface RuntimeConfig {
 
 ---
 
-## Execution Context
+## Execution Context (Legacy Sandbox API)
 
-Each code block runs in its own execution context:
+In the opt-in legacy sandbox path, each execution runs through a context. In the
+default native path, same-language blocks of one module run together in a
+single subprocess and different languages are isolated processes.
 
 ```typescript
 interface ExecutionContext {
@@ -102,9 +118,9 @@ interface ExecutionContext {
 }
 ```
 
-### Python Context
+### Python Context (Legacy)
 
-Executes Python code in a sandboxed environment:
+Executes Python code through the opt-in sandbox context API:
 
 ```typescript
 class PythonContext implements ExecutionContext {
@@ -132,9 +148,13 @@ class JavaScriptContext implements ExecutionContext {
 
 ---
 
-## Sandbox
+## Sandbox (Legacy Opt-in Mode)
 
-Isolates code execution for security:
+These abstractions apply only when `--sandbox` is explicitly requested. The
+default native `mam run` path does **not** sandbox code blocks or LIR
+implementations; they run with the invoking user's OS permissions. See
+[Security Considerations](../specification/codeblocks.md#security-considerations)
+and [LIR](../architecture/LIR.md).
 
 ### Process Sandbox
 

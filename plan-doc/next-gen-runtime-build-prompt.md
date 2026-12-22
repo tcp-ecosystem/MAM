@@ -42,13 +42,19 @@
 - Tests: Existing tests pass, V2-specific tests needed
 - Documentation: Architecture documented in plan-doc
 
-### Remaining Work
+### Remaining Work (status 2026-12-22)
 
-| Phase | Item | Priority |
-|-------|------|----------|
-| 8 | V2-specific test suite | High |
-| 8 | Evaluation Engine | Low |
-| 8 | Observability System | Low |
+The three historical Phase 8 items are now present in the tree:
+
+| Phase | Item | Status |
+|-------|------|--------|
+| 8 | V2-specific test suite | Present: `runtime/tests/v2.test.ts` and `runtime/tests/v2-engines.test.ts` (engine suite; not rerun during this documentation pass) |
+| 8 | Evaluation Engine | Present: `runtime/src/v2/evaluation-engine.ts` |
+| 8 | Observability System | Present: `runtime/src/v2/observability.ts` and standalone `@mam/observability` (`observability/`) |
+
+Remaining runtime work has moved to the current tracking files:
+`plan-doc/current-state.md` and `plan-doc/lir-audit.md` (full-suite rerun and
+real Go/Rust/Bash code-block toolchain verification).
 
 ---
 

@@ -205,9 +205,11 @@ The purpose is now backed by a working implementation:
 | **Runtime engines** | Core, State, Events, Permissions, Plugins, Security, Resource, Policy, Workflow, Registry, Resolver, Context, Token Budget, Memory, Knowledge, Model, Tool, Agent, Evaluation, Observability, Sandbox, CLI |
 | **Registry (MAM Hub)** | Production service: real HTTP + GraphQL, persistent auth, atomic storage, inverted search, real tarballs, typed client; 654 tests (400 server + 123 api + 131 client) plus an 11-test client↔server integration suite |
 | **Registry packages** | `@mam/registry-api` (contract), `@mam/registry-server` (service), `@mam/registry-client` (typed client with token persistence) |
-| **CLI** | 45 commands (+ aliases) |
-| **Examples & templates** | 5 example suites + one folder per module type in `modules/examples/`; 19 type folders (basic + advanced) in `modules/templates/` |
-| **Tests** | 7,000+ across 264 test files, all passing |
+| **Native code blocks** | Python, JavaScript/TypeScript, Shell, PowerShell, Go, Rust; hardened subprocesses (not a sandbox); 16 tests; `docs/guides/codeblocks.md`; `modules/examples/multilang/` |
+| **Language Interoperability Runtime** | `@mam/runtime/lir`: external Python and Node implementations, policy/audit, `mam lir`, `LIR001`, 20 tests; `docs/architecture/LIR.md`; `modules/examples/interop/` |
+| **CLI** | 52 top-level entries (51 commands plus `help`; aliases included) |
+| **Examples & templates** | 27 example folders / 83 `.mam` files with byte-identical twins; 19 template folders in `modules/templates/` |
+| **Tests** | 4,039-passing baseline (2026-10-07) plus later LIR/code-block targeted suites; full all-package count not recomputed |
 
 **Principle kept intact:** MAM describes. The runtime executes. The compiler translates.
 

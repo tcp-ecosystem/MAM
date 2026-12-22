@@ -10,6 +10,25 @@
 > Rule 1: never manufacture evidence. Every checked item below carries proof
 > (command output, file paths, or commit refs).
 
+## Repo verification snapshot (2026-12-22)
+
+- **Examples/templates:** 27 example folders / 83 `.mam` files, 83/83 twins
+  byte-identical and 83/83 run with sample inputs; 19 template folders.
+- **Native runtime:** LIR (external Python/Node JS/TS) plus native code blocks
+  (Python, JS/TS, Shell, PowerShell, Go, Rust) shipped; see
+  `current-state.md` Plan & Documentation Audit.
+- **Targeted tests:** runtime LIR 20/20, CLI code blocks 16/16, `mam new` 7/7,
+  `mam lir` 4/4 (20s timeout). Full all-package baseline remains 4,039 from
+  2026-10-07; full rerun not repeated.
+- **Inventory:** 52 top-level CLI entries (51 commands plus `help`), 12 SDK
+  directories, 14 editor integrations, 41 docs files, 4 workflows.
+- **Still open:** public npm release (token blocked), docs site stable URL,
+  README before/after, demo recording, standalone template repos, outreach and
+  feedback log, external adoption measurement, real Go/Rust/Bash toolchain runs.
+- **Doc audit:** `plan-doc/current-state.md` now records implemented,
+  under-documented, and open items; historical notices added to `outcome.md`,
+  `new.md`, and `next-gen-runtime-build-prompt.md`.
+
 ## Phase 1 — `mam convert` ✅ DONE
 
 Convert what adopters already have (`AGENTS.md`, `CLAUDE.md`, skill files)
@@ -172,7 +191,7 @@ Everything is prepped: versions aligned to `2.0.0`, LICENSE per package,
         0 errors, 0 warnings** (19 rules, 14,878 lines), `mam test` **1/1 on
         all 13 reference files**, twins **17/17 identical**; composition gate
         proof in the system root
-- [ ] `awesome-mam` "add yours" PR template — still TODO
+- [ ] `awesome-mam` "add yours" PR template - contradictory: the completed "awesome-mam production library ladder" bullet above says PR/issue templates are included; verify against the external repo and update this line
 - [ ] 2–3 standalone template repos (own repos, `mam-lang` topic) — external
 
 ## Phase 6 — Outreach

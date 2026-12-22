@@ -12,7 +12,15 @@
 
 MAM (Machine Agent Modules) is a System Description Language (SDL) whose reference syntax is Markdown. It describes intelligent systems — agents, tools, workflows, teams, policies — and compiles them to 16 target languages.
 
-**Status: Launched.** All packages build, **4,039 tests pass** across 30 packages, full pipeline works end-to-end. V2 Runtime: 100% complete (22/22 engines). `.mam` executes standalone. **MAM Hub registry is live publicly** with 20 founding modules (see [achievement.md](achievement.md)). All 30 publishable packages are at **2.0.0**, matching `MAM_VERSION`.
+**Status: Launched.** All packages build; the verified **4,039-test baseline** dates from 2026-10-07 and is supplemented by later LIR and code-block suites (see Verification). V2 Runtime: 22/22 engines. `.mam` executes standalone with multi-language code blocks. **MAM Hub registry is live publicly** with 20 founding modules (last live check October 2026; see [achievement.md](achievement.md)). All 30 publishable packages are at **2.0.0**, matching `MAM_VERSION`.
+
+**Current inventory (verified 2026-12-22):** 31 leaf workspace packages
+(30 publishable + 1 private); 52 top-level CLI entries (51 commands plus
+`help`; aliases included); 12 SDK directories (`core`, JS/TS npm packages,
+and 9 language SDKs); 14 editor integrations under `desktop-extension/`; 19
+template folders; 27 example folders with 83 `.mam` files and byte-identical
+`.mam.md` twins; 41 docs files; 4 GitHub workflows (`ci`, `codeql`, `publish`,
+`release`).
 
 ---
 
@@ -48,6 +56,67 @@ MAM (Machine Agent Modules) is a System Description Language (SDL) whose referen
   Example audit: **27** folders, **83** `.mam` files, all twins byte-identical;
   the new example validates 0/0/0 and all **83/83** examples run successfully
   with sample inputs. Full CLI suite was not rerun end-to-end in this session.
+
+## Plan & Documentation Audit (2026-12-22)
+
+This audit compares the plan-doc corpus against the current tree. It records
+what is implemented, what was under-documented, and what remains open.
+
+### Implemented and documented
+
+| Capability | Evidence |
+|------------|----------|
+| LIR external implementations | `runtime/src/lir/`, `mam lir probe\|list\|invoke`, `LIR001`, `docs/architecture/LIR.md`, `modules/examples/interop/` |
+| Native multi-language code blocks | `cli/src/commands/codeblock-runtime.ts`, `docs/guides/codeblocks.md`, `docs/specification/codeblocks.md`, `modules/examples/multilang/` |
+| `mam new` templates | Repository and bundled `templates/init` discovery, `api` alias, 7 tests |
+| Examples/templates | 27 example folders, 83 `.mam` files (83/83 twin-identical, 83/83 run); 19 template folders |
+| Core toolchain | Parser, AST, validator, compiler (16 targets), V2 runtime (22 engines), LSP, package manager, 12 SDK directories, 14 editor integrations, 52 top-level CLI entries (51 commands plus `help`) |
+| Docs/CI material | 41 docs files including `docs/index.html`; `.github/workflows/{ci,codeql,publish,release}.yml`, `.github/actions/mam-validate` |
+
+### Under-documented before this pass (now recorded)
+
+- LIR had a design audit but no dated achievement/verification entry in
+  `achievement.md`; added.
+- Native code-block execution (Python, JavaScript/TypeScript, Shell,
+  PowerShell, Go, Rust), its hardening contract, and the multi-language example
+  were absent from the specification/guide and tracking files; documented.
+- The SDK inventory is 12 directories (`sdk/core`, `sdk/javascript`,
+  `sdk/typescript`, and language SDKs for C, C++, C#, Go, Java, Python, Ruby,
+  Rust, SQL), not only the four rows shown in the older Build Status table.
+- CLI surface is 52 top-level entries (51 commands plus `help`), and there are
+  14 editor integrations under `desktop-extension/`; older docs said 45/50
+  commands and only listed VS Code.
+- `plan-doc/outcome.md` (2026-09-08) and `plan-doc/new.md` (2026-09-08) still
+  described CI, docs, examples, and the VS Code extension as missing; historical
+  notices now point to this file.
+- `plan-doc/next-gen-runtime-build-prompt.md` still listed the V2 test suite,
+  Evaluation Engine, and Observability System as remaining; all three exist
+  (`runtime/tests/v2.test.ts`, `runtime/tests/v2-engines.test.ts`,
+  `runtime/src/v2/evaluation-engine.ts`, `observability/`).
+- `docs/architecture/{overview,runtime}.md`, `docs/specification/overview.md`,
+  `docs/getting-started/concepts.md`, and `docs/api/runtime.md` still claimed
+  all execution was sandboxed; they now describe native subprocess hardening and
+  the non-sandbox trust boundary. `docs/api/cli.md` now documents `mam run`
+  (current options), `mam lir`, and `mam new`; `docs/api/sdk.md` now covers all
+  12 SDK directories and correct package names; `usage.md`, `purpose.md`, and
+  `scope.md` no longer claim 45 commands or 7,000+ tests. `README.md` still has
+  an older 45-command tree annotation and 7,000+ test line; those were left for
+  the concurrent README edits to settle.
+
+### Not yet implemented / open
+
+| Item | State | Where tracked |
+|------|-------|---------------|
+| Public npm `@mam/*` release | Blocked on granular 2FA-bypass token; public registry still 404 as of Oct 2026 | `task-plan.md` Phase 4 |
+| Docs site with stable URL | Material exists (`docs/index.html`, 41 files); no GitHub Pages workflow/URL | `task-plan.md` Phase 5 |
+| README before/after comparison; demo recording | Not done | `task-plan.md` Phase 2 |
+| Standalone template repos; outreach; feedback log | Not done in this repo | `task-plan.md` Phases 5-6 |
+| Linguist PR | Adoption-gated (~200 public repos); checkboxes in `language-recognition.md` are stale in places | `language-recognition.md` |
+| External adoption measurement | Not yet measured; registry reports remain the main signal | `task-plan.md` Metrics |
+| `beta-build-project.md` three production-repository proofs | Build prompts only; no independent API Gateway / Data Pipeline / Auth Service repos evidenced in this tree | `beta-build-project.md` |
+| `spec/schema/examples/{valid,invalid}` | Directories absent | `outcome.md` remaining gaps |
+| Real Go/Rust/Bash code-block runs | Adapters implemented and mock-tested; toolchains unavailable/broken on this machine | `cli/tests/commands/codeblock-runtime.test.ts` |
+| Full CLI all-package test rerun | Host Vitest collection timed out; targeted suites green | `plan-doc/lir-audit.md` Verification |
 
 ## Recent Changes (2026-10-25)
 
@@ -154,12 +223,15 @@ network/parallel-load flake that passes 7/7 alone), **compiler 74/74**,
 | testing/ | ✅ | Clean | Passing |
 | visualization/ | ✅ | Clean | Passing |
 | reference/ | ✅ | Clean | Passing |
-| sdk/python/ | ✅ | Clean | Passing |
-| sdk/javascript/ | ✅ | Clean | Passing |
-| sdk/rust/ | ✅ | Clean | N/A |
-| sdk/go/ | ✅ | Clean | Passing |
 
-**31 leaf workspace packages (30 publishable + 1 private) build successfully. 4,039 tests pass. MAM Hub is live with 20 modules.**
+**SDK directories (12):** `sdk/core` (private shared), `sdk/javascript` and
+`sdk/typescript` (npm workspace packages), plus language SDKs for C, C++, C#,
+Go, Java, Python, Ruby, Rust, and SQL. See each `sdk/<lang>/README.md`; the
+older four-row SDK table was incomplete.
+
+**31 leaf workspace packages (30 publishable + 1 private) build successfully.
+Baseline: 4,039 tests verified 2026-10-07; later targeted suites are listed in
+Recent Changes and the Plan & Documentation Audit.**
 
 ---
 
@@ -320,6 +392,15 @@ Sample project: `modules/examples/security-system/`.
 
 ---
 
+> **Baseline note (2026-12-22):** The 4,039-test figure is the last full-suite
+> verification (2026-10-07). Subsequent work added LIR tests, `mam new` tests,
+> and 16 native code-block tests; the full all-package total was not recomputed
+> in this session. See Recent Changes and `lir-audit.md` for the targeted
+> counts. The V2 runtime has dedicated suites in
+> `runtime/tests/v2.test.ts` and `runtime/tests/v2-engines.test.ts`.
+
+---
+
 ## V2 Runtime (Next-Gen) Implementation
 
 The V2 runtime implements the next-generation native execution engine for `.mam` files.
@@ -397,8 +478,10 @@ Target routing by extension: `.mam.py` → python, `.mam.js`/`.mam.mjs`/`.mam.cj
    the server correctly reports "not valid JSON". Workaround: use
    `Invoke-RestMethod` (handles JSON properly) or Node `fetch`.
 
-3. **Tunnel URLs are temporary**: trycloudflare addresses rotate on restart.
-   Tracked fix: free Cloudflare account + named tunnel for a stable address.
+3. **Registry URL is not a custom domain**: the live Hub has run at
+   `https://mam-hub.onrender.com` (Render free tier) since October 2026.
+   Early trycloudflare tunnel URLs were temporary; a custom domain or VPS is
+   still an open release follow-up.
 
 ---
 
@@ -406,24 +489,31 @@ Target routing by extension: `.mam.py` → python, `.mam.js`/`.mam.mjs`/`.mam.cj
 
 | Item | Priority | Status |
 |------|----------|--------|
-| Parser hyphen fix | High | ✅ Complete (standalone hyphens + dash-only-line hang) |
-| `.mam` document coverage | High | ✅ Complete (LSP selector + testing/cli/package-manager/reference) |
-| Workflow Engine (standalone) | Medium | ✅ Complete (~500 lines) |
-| Module Registry (runtime-level) | Medium | ✅ Complete (349 lines) |
-| Dependency Resolver (runtime-level) | Medium | ✅ Complete (topoSort + package-manager) |
-| CLI `mam run` | High | ✅ Complete (sandbox, hooks, plugins, V2 runtime, LIR orchestration) |
-| Language Interoperability Runtime | High | ✅ Complete (Python + Node/JS/TS, policy, audit, CLI, example) |
-| Dry-run mode | High | ✅ Complete |
-| Evaluation Engine | Medium | ✅ Complete (~450 lines, quality scoring, benchmarks) |
-| Standalone `.mam` execution | High | ✅ Complete (`mam run file.mam`, native runtime) |
-| Observability System | Low | ✅ Standalone `@mam/observability` (traces/metrics/tokens/costs/evaluation) |
-| Registry deployment | High | ✅ Live publicly (tunnel; VPS when funded) |
-| Registry seeding | High | ✅ 20 founding modules live |
-| VS Code Extension | Medium | ✅ Live on OpenVSX (426 downloads) **and** VS Code Marketplace |
-| npm release | High | ⏳ Staged, not published. Needs a granular npm token with bypass-2FA (the `@mam` org enforces 2FA). Run `pnpm preflight:publish` then `pnpm -r publish --access public`. |
+| Parser hyphen fix | High | Complete (standalone hyphens + dash-only-line hang) |
+| `.mam` document coverage | High | Complete (LSP selector + testing/cli/package-manager/reference) |
+| Workflow Engine (standalone) | Medium | Complete (~500 lines) |
+| Module Registry (runtime-level) | Medium | Complete (349 lines) |
+| Dependency Resolver (runtime-level) | Medium | Complete (topoSort + package-manager) |
+| CLI `mam run` | High | Complete (native runtime, legacy sandbox opt-in, hooks, plugins, code blocks, LIR) |
+| Native multi-language code blocks | High | Complete (Python, JS/TS, Shell, PowerShell, Go, Rust; hardening; 16 tests; docs; `multilang` example) |
+| Language Interoperability Runtime | High | Complete (Python + Node/JS/TS, policy, audit, CLI, example) |
+| Dry-run mode | High | Complete |
+| Evaluation Engine | Medium | Complete (`runtime/src/v2/evaluation-engine.ts`, tests) |
+| Standalone `.mam` execution | High | Complete (`mam run file.mam`, native runtime) |
+| Observability System | Low | Standalone `@mam/observability` (traces/metrics/tokens/costs/evaluation) |
+| Registry deployment | High | Live publicly (last live launch check October 2026) |
+| Registry seeding | High | 20 founding modules live (last count October 2026) |
+| Editor integrations | Medium | 14 packages under `desktop-extension/`; VS Code package `2.0.22`; marketplace status last reported live October 2026 |
+| npm / PyPI release | High | **BLOCKED** on a granular npm token with 2FA bypass; public npm returns 404 for `@mam/cli` as of Oct 2026. SDK publication remains open. |
+| Docs site URL | High | Material exists (`docs/index.html`, 41 docs files); no GitHub Pages workflow or stable URL |
+| README before/after + demo recording | Medium | Not done |
 | Linguist recognition | Medium | Groundwork done; gated on ~200 public repos |
-| Permanent URL | Medium | Named tunnel (free) or VPS; trycloudflare rotates |
-| Runtime SDK | Low | Future |
+| Permanent custom registry domain | Medium | Live on `mam-hub.onrender.com` (Render free tier); custom domain/VPS still open |
+| External adoption / outreach | Medium | Maintainer shortlist, feedback log, standalone template repos still open |
+| Spec schema examples | Low | `spec/schema/examples/{valid,invalid}` absent |
+| Real Go/Rust/Bash code-block verification | Medium | Adapters implemented and mock-tested; toolchains absent/broken on the current machine |
+| Non-JS SDK publication | Low | SDK directories exist for 12 targets; publication pending alongside npm release |
+| Full all-package test rerun | Medium | Last verified total 2026-10-07; host Vitest collection times out; targeted suites green |
 
 ---
 
@@ -431,15 +521,19 @@ Target routing by extension: `.mam.py` → python, `.mam.js`/`.mam.mjs`/`.mam.cj
 
 | Hash | Description |
 |------|-------------|
-| `27a810f` | All 30 packages realigned to 2.0.0 |
-| `48e9375` | `.mam` document coverage across LSP/CLI/testing/package-manager/reference |
-| `d6095b8` | Publish preflight warns about the 2FA token requirement |
+| `bb960b8` | Native multi-language code blocks (Python, JS/TS, Shell, PowerShell, Go, Rust), hardening, docs, `multilang` example |
+| `f9f7028` | `mam new` resolves repository and bundled templates; 7 tests |
+| `c948139` | Language Interoperability Runtime (external Python and Node JS/TS implementations) |
+| `a493a4d` | Canonical advanced-shaped examples and shipped CLI templates |
+| `de581a7` | Desktop 2.0.21: stop fence lines becoming minimap headers |
+| `9649f5c` | Desktop 2.0.20: markdown-family root scope and fence scopes |
+| `27a810f` | All 30 publishable packages realigned to 2.0.0 |
 | `60e3530` | Parser: standalone hyphens + tokenizer hang on dash-only lines |
-| live | Production registry launch (654 + 11 tests, 20 modules seeded) |
-| live | OpenVSX + Marketplace extension published, 426 downloads |
-| live | Docs refresh (README, purpose/goal/scope/brain, usage, SECURITY, CONTRIBUTING) |
 
 **All pushed to `https://github.com/tcp-ecosystems/MAM.git` on `main` branch.**
+
+---
+
 
 ---
 

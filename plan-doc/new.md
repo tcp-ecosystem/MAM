@@ -1,6 +1,15 @@
 # MAM Release Roadmap
 
-> **Last Updated: 2026-09-08**
+> **Last Updated: 2026-09-08** (historical roadmap)
+>
+> **Status correction (2026-12-22):** Several "NOT BUILT" / "missing" items in
+> this September snapshot are now delivered: VS Code and 13 other editor
+> integrations (`desktop-extension/`), docs material (`docs/`, 41 files; no
+> stable site URL yet), examples/templates (27 example folders / 83 `.mam`),
+> 12 SDK directories, live MAM Hub, and CI workflows. What still remains open is
+> tracked in [current-state.md](current-state.md) and
+> [task-plan.md](task-plan.md): public npm/PyPI releases, docs site hosting,
+> outreach/demos, external adoption evidence, and `spec/schema/examples`.
 
 ---
 

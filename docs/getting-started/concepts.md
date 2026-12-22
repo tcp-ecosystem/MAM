@@ -231,9 +231,15 @@ Markdown (.mam.md)
 
 ---
 
-## Compilation
+## Execution and Compilation
 
-MAM never executes directly. It compiles to target languages:
+`.mam` modules execute natively by default (`mam run file.mam`); compilation to
+target languages is a separate path (`mam compile file.mam --target <target>`).
+Native code-block execution and LIR are described in the
+[Code Blocks Guide](../guides/codeblocks.md) and
+[LIR](../architecture/LIR.md).
+
+Target compilation outputs:
 
 | Target | Output |
 |--------|--------|
@@ -249,28 +255,36 @@ MAM never executes directly. It compiles to target languages:
 
 ---
 
-## Runtime Contexts
+## Native Runtime Contexts
 
-Each code block runs in its own execution context:
+`mam run` executes embedded code blocks in their own runtimes. All detected
+languages in a module run as separate subprocesses; same-language
+implementation, test, and example blocks run together.
 
-| Context | Language | Requirements |
-|---------|----------|--------------|
-| Python | Python 3.10+ | python3 installed |
-| JavaScript | Node.js 20+ | node installed |
-| Rust | Rust 1.70+ | cargo installed |
-| Go | Go 1.21+ | go installed |
+| Section / fences | Runtime | Requirement |
+|------------------|---------|-------------|
+| `## Python` (`python`, `py`) | Python | `python` (or `py` on Windows) |
+| `## JavaScript` / `## TypeScript` (`javascript`, `js`, `typescript`, `ts`) | Node.js | `node`; TypeScript needs Node 22.6+ type stripping |
+| `## Shell` (`bash`, `sh`, `shell`) | Bash / sh | `bash` or `sh` (Git Bash paths probed on Windows) |
+| `## PowerShell` (`powershell`, `pwsh`, `ps1`) | PowerShell | `pwsh` or `powershell` |
+| `## Go` (`go`, `golang`) | Go | `go` toolchain |
+| `## Rust` (`rust`, `rs`) | Rust | `rustc` |
+
+Runtime executables can be pinned with `MAM_PYTHON`, `MAM_NODE`, `MAM_BASH`,
+`MAM_POWERSHELL`, `MAM_GO`, and `MAM_RUSTC`.
 
 ---
 
-## Sandboxing
+## Trust Boundary
 
-All code execution happens in sandboxes:
+Native code-block execution is **not a sandbox**. Each language runs in a local
+subprocess with an allowlisted environment, project-root cwd, a process-tree
+timeout, and a 1 MiB per-stream output cap. Executed code still has the OS
+permissions of the user running `mam`, including filesystem and network access.
+Only run trusted `.mam` modules; use OS-level isolation for untrusted code.
 
-- **Process isolation** — Each block runs in a separate process
-- **Memory limits** — Configurable memory caps
-- **CPU time limits** — Prevent infinite loops
-- **Network restrictions** — Control outbound access
-- **Filesystem restrictions** — Control file access
+The legacy `mam run --sandbox process|vm|docker` path is opt-in and separate.
+See the [Code Blocks Guide](../guides/codeblocks.md).
 
 ---
 
