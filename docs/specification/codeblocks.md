@@ -6,7 +6,9 @@
 
 ## Overview
 
-Code blocks are fenced code sections within MAM modules that contain executable code. They use standard Markdown fenced code block syntax with language identifiers.
+Code blocks are fenced code sections within `.mam` modules that contain executable code, configuration, data, or diagrams. They use standard Markdown fenced code block syntax with language identifiers.
+
+When a code block is under an executable section heading and uses a matching fence language, `mam run` executes it natively in that language's own runtime. Data and diagram fences such as `yaml`, `json`, `mermaid`, and `text` are not executed.
 
 ---
 
@@ -27,7 +29,7 @@ code here
 
 The language identifier specifies the runtime:
 
-```markdown
+````markdown
 ```python
 code here
 ```
@@ -39,112 +41,86 @@ code here
 
 ---
 
-## Supported Languages
+## Supported Languages and Fences
 
-| Identifier | Aliases | Runtime | Version |
-|------------|---------|---------|---------|
-| `python` | `py` | Python | 3.10+ |
-| `javascript` | `js` | Node.js | 20+ |
-| `typescript` | `ts` | TypeScript | 5+ |
-| `rust` | `rs` | Rust | 1.70+ |
-| `go` | `golang` | Go | 1.21+ |
-| `shell` | `bash`, `sh` | Shell | - |
-| `yaml` | `yml` | Configuration | - |
-| `json` | - | Data | - |
-| `mermaid` | - | Diagrams | - |
+| Executable section headings | Fence languages | Runtime / executable | Override env | Details |
+|-----------------------------|-----------------|----------------------|--------------|---------|
+| `## Python` (also `## PY`) | `python`, `py` | Python | `MAM_PYTHON` | Temporary script adds project root to `sys.path` and runs with cwd set to project root. |
+| `## JavaScript` / `## TypeScript` (aliases `## JS`, `## TS`) | `javascript`, `js`, `typescript`, `ts` | Node.js | `MAM_NODE` | JavaScript uses `.mjs`. TypeScript uses Node built-in type stripping (Node 22.6+ with flag, default Node 24; otherwise a clear error). ESM and CommonJS supported. |
+| `## Shell` / `## Bash` / `## SH` | `shell`, `bash`, `sh` | `bash` or `sh` | `MAM_BASH` | On Windows, common Git Bash install paths are also probed. |
+| `## PowerShell` / `## Pwsh` / `## PS1` | `powershell`, `pwsh`, `ps1` | `pwsh` or Windows PowerShell (`powershell`) | `MAM_POWERSHELL` | |
+| `## Go` / `## Golang` | `go`, `golang` | `go` | `MAM_GO` | Blocks concatenated into one `.go` program. If there is no `package` declaration, the executor prepends `package main`. The program must define `func main()` (or be a valid runnable program). Compile errors are surfaced. |
+| `## Rust` / `## RS` | `rust`, `rs` | `rustc` | `MAM_RUSTC` | Blocks concatenated. If there is no `fn main`, source is wrapped in `fn main() { ... }`, compiled with `rustc --edition=2021 -O`, and then run. |
 
----
+Data and diagram fences such as `yaml`, `yml`, `json`, `mermaid`, and `text` are not executed by `mam run`.
 
-## Code Block Metadata
+### Executable Section Conventions
 
-Code blocks can include metadata comments that control execution:
-
-### Execution Control
-
-```python
-# @mam:exec
-```
-
-Marks the code block for execution.
-
-### Timeout
-
-```python
-# @mam:timeout=30s
-```
-
-Sets the maximum execution time.
-
-Valid formats:
-- `30s` — 30 seconds
-- `5m` — 5 minutes
-- `1h` — 1 hour
-
-### Memory Limit
-
-```python
-# @mam:memory=256MB
-```
-
-Sets the maximum memory usage.
-
-Valid formats:
-- `128MB` — 128 megabytes
-- `1GB` — 1 gigabyte
-
-### Dependencies
-
-```python
-# @mam:requires=network
-```
-
-Declares required capabilities.
-
-Valid values:
-- `network` — Network access
-- `filesystem` — File system access
-- `gpu` — GPU access
-
-### Environment Variables
-
-```python
-# @mam:env=API_KEY,LOG_LEVEL
-```
-
-Lists required environment variables.
+1. Implementation blocks under an executable section trigger execution. The block's fence language must be one of the fence languages for that section.
+2. Same-language blocks under `## Tests` and `## Examples` are appended to the implementation and run in the same process. If there is no implementation block for a language, its `## Tests` and `## Examples` blocks are not executed.
+3. Multiple languages in one module each run in a separate subprocess and are isolated from each other's variables.
+4. For Go and Rust, all collected blocks are concatenated into one source program. Go requires `func main()` (or an otherwise valid runnable program); Rust source without `fn main` is wrapped in `fn main() { ... }`.
+5. All executions run with cwd set to the project root: the nearest directory containing `mam.toml`, or the module directory if none.
 
 ---
 
-## Complete Metadata Example
+## Code Block Metadata (Reserved)
 
-```python
-# @mam:exec
-# @mam:timeout=60s
-# @mam:memory=512MB
-# @mam:requires=network,filesystem
-# @mam:env=API_KEY,DEBUG
+Code blocks can contain reserved metadata comments in the following syntax. These comments remain in the code block text, but **the current `mam run` executor does not parse or enforce them**. They do not create per-block timeouts, memory limits, permissions, or environment allowlists.
 
-import os
-import requests
+| Metadata | Syntax example | Reserved meaning in this specification | Current `mam run` status |
+|----------|----------------|-----------------------------------------|--------------------------|
+| Execution control | `# @mam:exec` | Marks a block for execution | Reserved; ignored |
+| Timeout | `# @mam:timeout=30s` | Maximum execution time (`30s`, `5m`, `1h`) | Reserved; ignored. Use `mam run --timeout`. |
+| Memory limit | `# @mam:memory=256MB` | Maximum memory usage (`128MB`, `1GB`) | Reserved; ignored |
+| Dependencies | `# @mam:requires=network` | Declares required capabilities (`network`, `filesystem`, `gpu`) | Reserved; ignored and grants no permissions |
+| Environment | `# @mam:env=API_KEY,LOG_LEVEL` | Lists required environment variables | Reserved; ignored |
 
-def fetch_data(url: str) -> dict:
-    api_key = os.environ.get("API_KEY")
-    response = requests.get(url, headers={"Authorization": f"Bearer {api_key}"})
-    return response.json()
-```
+Current execution controls are the `--timeout` CLI option, the built-in 1 MiB per-stream output cap, and the filtered environment described under [Security Considerations](#security-considerations).
 
 ---
 
-## Code Block Isolation
+## Code Block Isolation and Execution Model
 
-Each code block runs in its own execution context:
+Execution is grouped by language, not by individual code block:
 
-| Feature | Description |
-|---------|-------------|
-| Separate namespace | Variables don't leak between blocks |
-| Separate memory | Each block has its own memory |
-| Separate timeout | Each block has its own timeout |
-| Separate permissions | Each block has its own permissions |
+| Scope | Behavior |
+|-------|----------|
+| Same language | Same-language implementation blocks plus same-language `## Tests` and `## Examples` blocks are combined and run as one execution in one process per language adapter. Variables are shared within that language's execution. |
+| Different languages | Each language runs in a separate subprocess. Variables do not leak between languages. |
+| Timeouts and output | Each language execution is bounded by the configured timeout and the 1 MiB per-stream output cap. |
+| Permissions | No per-block permission isolation. All code runs with the OS permissions of the user invoking `mam run`. |
+
+Go and Rust blocks are concatenated into one source program before compilation. Python and Node temporary files are created per execution; Node's temporary file is written in the project root.
+
+---
+
+## Result and Input Contract
+
+### Python and Node.js
+
+- Python and Node scripts receive an injected `INPUTS` object. Node also has an `inputs` alias.
+- Python variables added by `## Examples` blocks are collected. The result is taken from `result`, `output`, `findings`, `response`, `report`, or `verdict` if present; otherwise a single collected variable is used.
+- Node/JavaScript code uses `result` (or the other named variables above). ESM `import`/`export` and CommonJS `require`/`module.exports` are supported. `__dirname` and `__filename` point into the project root.
+- The Node temporary file is written in the project root so relative imports and the project's `node_modules` resolve.
+- The Python temporary script adds the project root to `sys.path` and runs with cwd set to the project root.
+
+### Shell, PowerShell, Go, and Rust
+
+- Input is provided through `MAM_INPUTS` (a JSON string) or `MAM_INPUTS_FILE` (a path to a JSON file).
+- To return a structured result, code prints either JSON on stdout or a line `__MAM_RESULT__<json>`, where `<json>` is `{ "result": ..., "variables": {...} }`.
+- Otherwise, stdout and stderr are captured and the result is absent.
+- Shell, Go, and Rust blocks may simply print logs.
+
+### Execution Report
+
+Every execution reports `language`, `status`, `stdout`, `stderr`, `result`/`variables` when available, `durationMs`, and error diagnostics.
+
+- If a module has one executable language, the result is under `output.execution`.
+- If a module has multiple executable languages, `output.execution` is the first in adapter order (`Python`, `JavaScript`/`TypeScript`, `Shell`, `PowerShell`, `Go`, `Rust`), and `output.executions` holds all execution reports in that order, independent of section order in the document.
+- A failed execution fails the run and appears in top-level `errors`.
+- `mam run --format json` writes JSON to stdout. Observability and spinner output go to stderr.
+- `mam run --dry-run` lists executable code-block languages without running them.
 
 ---
 
@@ -152,88 +128,103 @@ Each code block runs in its own execution context:
 
 ### Python Code
 
-```markdown
+````markdown
 ## Python
 
 ```python
-from typing import List, Optional
-
-def process_items(items: List[str]) -> Optional[str]:
-    """Process a list of items."""
+def process_items(items):
     if not items:
         return None
     return ", ".join(items)
+
+result = process_items(INPUTS.get("items", []))
 ```
-```
+````
 
 ### JavaScript Code
 
-```markdown
+````markdown
 ## JavaScript
 
 ```javascript
-function processItems(items) {
-  if (!items || items.length === 0) {
-    return null;
-  }
-  return items.join(", ");
-}
+const items = inputs.items ?? [];
+const result = items.length === 0 ? null : items.join(", ");
 ```
-```
+````
 
-### Rust Code
+### Shell Code
 
-```markdown
-## Rust
+````markdown
+## Shell
 
-```rust
-fn process_items(items: Vec<String>) -> Option<String> {
-    if items.is_empty() {
-        return None;
-    }
-    Some(items.join(", "))
-}
+```bash
+printf '%s\n' '{"ok": true}'
 ```
+````
+
+### PowerShell Code
+
+````markdown
+## PowerShell
+
+```powershell
+Write-Output '{"ok": true}'
 ```
+````
 
 ### Go Code
 
-```markdown
+````markdown
 ## Go
 
 ```go
-func processItems(items []string) string {
-    if len(items) == 0 {
-        return ""
-    }
-    return strings.Join(items, ", ")
+package main
+
+import "fmt"
+
+func main() {
+    fmt.Println(`{"ok": true}`)
 }
 ```
+````
+
+### Rust Code
+
+````markdown
+## Rust
+
+```rust
+fn main() {
+    println!(r#"{"ok": true}"#);
+}
 ```
+````
+
+In the Shell, PowerShell, Go, and Rust examples above, the program prints a
+plain JSON object to stdout (`{"ok": true}`), which becomes the execution
+`result`. To return both a result and variables, print a line beginning with
+`__MAM_RESULT__` followed by `{"result": ..., "variables": {...}}` instead.
+
+### Non-executable Data and Diagrams
+
+Fences such as `yaml`, `json`, `mermaid`, and `text` may be used for configuration, data, or documentation but are not executed by `mam run`.
 
 ---
 
 ## Code Block Parsing
 
-The parser extracts code blocks with the following structure:
+The parser extracts code blocks with the following content-node shape:
 
 ```typescript
 interface CodeBlock {
-  type: 'CodeBlock';
+  type: 'codeblock';
   language: string;
   value: string;
-  metadata: CodeBlockMetadata;
-  location: SourceLocation;
-}
-
-interface CodeBlockMetadata {
-  exec: boolean;
-  timeout?: string;
-  memory?: string;
-  requires?: string[];
-  env?: string[];
 }
 ```
+
+Reserved metadata comments remain inside `value`; the parser does not produce a
+structured execution-metadata object for them.
 
 ---
 
@@ -243,19 +234,19 @@ interface CodeBlockMetadata {
 
 1. Code blocks MUST have a language identifier
 2. Language MUST be from the supported list
-3. Metadata comments MUST follow the `@mam:key=value` format
 
 ### Format Rules
 
 1. Fencing MUST be three backticks or tildes
 2. Closing fence MUST match opening fence
-3. Metadata comments MUST be at the start of the code block
+3. Reserved metadata comments, when present, SHOULD use the `@mam:key=value` form
 
 ### Semantic Rules
 
 1. Code SHOULD be syntactically valid
-2. Metadata SHOULD match actual usage
-3. Dependencies SHOULD be available
+2. Executable blocks SHOULD use a fence language matching their section heading
+3. Go programs SHOULD include `package`/`func main()` or otherwise be runnable
+4. Metadata comments are reserved; `mam run` does not parse, validate, or enforce them
 
 ---
 
@@ -274,10 +265,10 @@ Error: Code block missing language identifier
 ```
 Error: Unsupported language "perl"
   at line 15
-  Supported: python, javascript, typescript, rust, go, shell
+  Supported: python, javascript, typescript, shell, powershell, go, rust
 ```
 
-### Invalid Metadata
+### Invalid Metadata (Reserved)
 
 ```
 Error: Invalid metadata format
@@ -285,27 +276,35 @@ Error: Invalid metadata format
   Expected: # @mam:key=value
 ```
 
+The current validator and executor do not emit or enforce this diagnostic;
+metadata comments are reserved syntax.
+
+### Runtime Failure
+
+Missing runtimes, compile errors (Go/Rust), TypeScript type-stripping errors, timeouts, and output-cap violations are reported as execution error diagnostics. A failed execution fails the run and appears in top-level `errors`.
+
 ---
 
 ## Security Considerations
 
-### Sandboxing
+### Subprocess Hardening
 
-All code execution happens in sandboxes:
-- Process isolation
-- Memory limits
-- CPU time limits
-- Network restrictions
-- Filesystem restrictions
+Code blocks are executed as local subprocesses with the following controls:
 
-### Permission Model
+- Fixed executable and argument array
+- Working directory set to the project root
+- Filtered child environment using an allowlist of `PATH` and standard toolchain/system variables; arbitrary parent environment secrets are not inherited, and `MAM_INPUTS`/`MAM_INPUTS_FILE` are injected
+- Process-tree timeout termination
+- 1 MiB per-stream output cap; exceeding the cap is an error
+- Python and Node runtime flags supported
 
-Code blocks declare their permissions:
+### Not a Sandbox
 
-```python
-# @mam:requires=network
-# Network access is granted only if declared
-```
+Code execution is explicitly **not** a sandbox. Executed code has the user's OS permissions and can access the filesystem, use the network, and spawn processes. Only run trusted `.mam` modules. Use OS-level isolation (containers, VMs, restricted accounts) for untrusted code.
+
+### Metadata Is Not Enforcement
+
+Metadata comments such as `@mam:requires=network` do not grant or restrict permissions and are not enforced. `@mam:timeout`, `@mam:memory`, and `@mam:env` are likewise reserved comments only. Current controls are `--timeout`, the built-in 1 MiB per-stream output cap, and the filtered environment.
 
 ---
 
@@ -317,5 +316,5 @@ Code blocks declare their permissions:
 
 ---
 
-**Last Updated:** 2026-07-24
+**Last Updated:** 2026-12-22
 **MAM Version:** 1.0.0

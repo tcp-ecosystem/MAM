@@ -1,6 +1,6 @@
 # MAM Current State
 
-> **Last Updated: 2026-10-25**
+> **Last Updated: 2026-12-22**
 >
 > Totals in this document were verified by running the suites on 2026-10-07.
 > Earlier "7,000+ tests / 58 packages / 45 commands" figures were carried over
@@ -15,6 +15,39 @@ MAM (Machine Agent Modules) is a System Description Language (SDL) whose referen
 **Status: Launched.** All packages build, **4,039 tests pass** across 30 packages, full pipeline works end-to-end. V2 Runtime: 100% complete (22/22 engines). `.mam` executes standalone. **MAM Hub registry is live publicly** with 20 founding modules (see [achievement.md](achievement.md)). All 30 publishable packages are at **2.0.0**, matching `MAM_VERSION`.
 
 ---
+
+## Recent Changes (2026-12-22)
+
+- **Native multi-language code blocks.** `mam run` now executes embedded code
+  blocks in Python, JavaScript/TypeScript (Node), Shell (bash/sh), PowerShell,
+  Go, and Rust when their runtimes are available. Same-language `## Tests` and
+  `## Examples` blocks run in the same language process; multiple languages are
+  isolated subprocesses. Single-language modules keep `output.execution`;
+  multi-language modules expose `output.execution` plus every result in
+  `output.executions`. Missing runtimes, timeouts, output truncation, exceptions,
+  and non-JSON results fail the run with diagnostics.
+- **Code-block hardening.** Executions use fixed executable/argument arrays,
+  project-root cwd, an allowlisted environment (parent secrets are not passed;
+  `MAM_INPUTS`/`MAM_INPUTS_FILE` inject inputs), process-tree timeout
+  termination, and a 1 MiB per-stream output cap. Node temp files are written in
+  the project root so relative and `node_modules` imports resolve; Python adds
+  the project root to `sys.path`. `MAM_PYTHON`, `MAM_NODE`, `MAM_BASH`,
+  `MAM_POWERSHELL`, `MAM_GO`, and `MAM_RUSTC` pin executables. This is
+  subprocess hardening, not a sandbox.
+- **New docs and runnable example.** `docs/guides/codeblocks.md` and
+  `docs/specification/codeblocks.md` now document the executable sections,
+  input/result contract, reserved metadata status, and honest trust boundary.
+  `modules/examples/multilang/` runs Python and JavaScript in one system
+  (`input.json`, byte-identical `.mam`/`.mam.md` twins, contracts module).
+- **Verification.** New `cli/tests/commands/codeblock-runtime.test.ts` passes
+  **16/16** (Python, JavaScript, TypeScript, PowerShell, Shell/PowerShell/Go/Rust
+  mock-runner contracts, missing runtimes, timeout, output cap, environment
+  filtering, project-root resolution, compile-failure coverage). `mam new` tests pass
+  **7/7**; runtime LIR **20/20**; `mam lir` command tests pass **4/4** with a 20s
+  per-test timeout.
+  Example audit: **27** folders, **83** `.mam` files, all twins byte-identical;
+  the new example validates 0/0/0 and all **83/83** examples run successfully
+  with sample inputs. Full CLI suite was not rerun end-to-end in this session.
 
 ## Recent Changes (2026-10-25)
 

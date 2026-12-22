@@ -7,10 +7,9 @@
  * plugins, parallel execution, execution history, and benchmark mode.
  */
 
-import { readFile, writeFile, mkdtemp, rm } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve, basename, extname, dirname, join } from 'node:path';
-import { tmpdir } from 'node:os';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { EventEmitter } from 'node:events';
@@ -31,6 +30,10 @@ import {
   type LirInvocationResult,
   type LirInvocationSuccess,
 } from '@mam/runtime/lir';
+import {
+  describeCodeBlockSections,
+  executeCodeBlockSections,
+} from './codeblock-runtime.js';
 import chalk from 'chalk';
 import ora from 'ora';
 import { createTracer, createMetricsRegistry, createEvaluator } from '@mam/observability';
@@ -1013,6 +1016,15 @@ function generateDryRunOutput(ast: any, inputs: Record<string, unknown>, options
     lines.push('');
   }
 
+  const codeBlocks = describeCodeBlockSections(ast);
+  if (codeBlocks.length > 0) {
+    lines.push(chalk.white('  Code Blocks:'));
+    for (const block of codeBlocks) {
+      lines.push(chalk.gray(`    ${block.language} (${block.blocks} block${block.blocks === 1 ? '' : 's'})`));
+    }
+    lines.push('');
+  }
+
   lines.push(chalk.white('  Input Parameters:'));
   if (Object.keys(inputs).length === 0) {
     lines.push(chalk.gray('    (none)'));
@@ -1247,146 +1259,6 @@ async function runTargetArtifact(
     metadata: { targetRuntime: kind, command, exitCode: outcome.code, file: filePath },
     trace: trace.getEntries(),
   };
-}
-
-/** Result of running a module's `## Python` implementation with its demo examples. */
-export interface PythonImplementationResult {
-  language: 'python';
-  status: 'ok' | 'error' | 'skipped';
-  stdout?: string;
-  stderr?: string;
-  result?: unknown;
-  variables?: Record<string, unknown>;
-  error?: string;
-  durationMs?: number;
-}
-
-type AstContentNode = { type?: string; language?: string; value?: string };
-
-/** Python code blocks from one module section, in document order. */
-function pythonBlocks(ast: unknown, sectionName: string): string[] {
-  const sections = ((ast as { sections?: Array<{ name?: string; content?: AstContentNode[] }> }).sections ?? []);
-  return sections
-    .filter(s => (s.name ?? '').toLowerCase() === sectionName.toLowerCase())
-    .flatMap(s => s.content ?? [])
-    .filter(n => n.type === 'codeblock' && (n.language === 'python' || n.language === 'py') && typeof n.value === 'string')
-    .map(n => n.value as string);
-}
-
-/**
- * Execute the module's `## Python` section followed by its `## Examples` code,
- * so `mam run` returns behaviour (real return values / stdout), not only the
- * parsed manifest. Returns null when the module has no Python implementation.
- */
-async function executePythonImplementation(
-  ast: unknown,
-  inputs: Record<string, unknown>,
-  timeoutMs: number,
-): Promise<PythonImplementationResult | null> {
-  const impl = pythonBlocks(ast, 'Python');
-  if (impl.length === 0) return null;
-
-  const tests = pythonBlocks(ast, 'Tests');
-  const demo = pythonBlocks(ast, 'Examples');
-  const script = [
-    'import json as _mam_json, types as _mam_types',
-    `INPUTS = _mam_json.loads(${JSON.stringify(JSON.stringify(inputs ?? {}))})`,
-    '_mam_before = None',
-    ...impl,
-    ...tests,
-    '_mam_before = set(globals())',
-    ...demo,
-    '_mam_payload = {"result": None, "variables": {}}',
-    'for _mam_name in ("result", "output", "findings", "response", "report", "verdict"):',
-    '    if _mam_name in globals():',
-    '        _mam_payload["result"] = globals()[_mam_name]',
-    '        break',
-    'for _mam_name, _mam_value in list(globals().items()):',
-    '    if _mam_name in _mam_before or _mam_name.startswith("_") or _mam_name == "INPUTS":',
-    '        continue',
-    '    if callable(_mam_value) or isinstance(_mam_value, _mam_types.ModuleType):',
-    '        continue',
-    '    try:',
-    '        _mam_json.dumps(_mam_value)',
-    '    except Exception:',
-    '        continue',
-    '    _mam_payload["variables"][_mam_name] = _mam_value',
-    'if _mam_payload["result"] is None and len(_mam_payload["variables"]) == 1:',
-    '    _mam_payload["result"] = next(iter(_mam_payload["variables"].values()))',
-    'print("__MAM_RESULT__" + _mam_json.dumps(_mam_payload, default=str))',
-  ].join('\n\n');
-
-  const started = Date.now();
-  const dir = await mkdtemp(join(tmpdir(), 'mam-run-'));
-  const file = join(dir, 'main.py');
-  try {
-    await writeFile(file, script, 'utf8');
-    const candidates = process.platform === 'win32' ? ['python', 'py'] : ['python3', 'python'];
-    let lastError = '';
-
-    for (const cmd of candidates) {
-      const outcome = await new Promise<{ ok: boolean; stdout: string; stderr: string; missing: boolean }>((res) => {
-        let stdout = '';
-        let stderr = '';
-        let settled = false;
-        let child: ReturnType<typeof spawn>;
-        try {
-          child = spawn(cmd, [file], { cwd: dir, windowsHide: true });
-        } catch {
-          res({ ok: false, stdout: '', stderr: '', missing: true });
-          return;
-        }
-        const timer = setTimeout(() => {
-          if (!settled) { settled = true; try { child.kill(); } catch { /* ignore */ } res({ ok: false, stdout, stderr: stderr + '\n(timed out)', missing: false }); }
-        }, timeoutMs);
-        child.stdout?.on('data', (d) => { stdout += String(d); });
-        child.stderr?.on('data', (d) => { stderr += String(d); });
-        child.on('error', (err: NodeJS.ErrnoException) => {
-          if (settled) return;
-          settled = true; clearTimeout(timer);
-          res({ ok: false, stdout, stderr: err.code === 'ENOENT' ? '' : String(err.message), missing: err.code === 'ENOENT' });
-        });
-        child.on('close', (code) => {
-          if (settled) return;
-          settled = true; clearTimeout(timer);
-          res({ ok: code === 0, stdout, stderr, missing: false });
-        });
-      });
-
-      if (outcome.missing) { lastError = `${cmd} not found`; continue; }
-
-      const lines = outcome.stdout.split(/\r?\n/);
-      const markerIndex = lines.map(l => l.startsWith('__MAM_RESULT__')).lastIndexOf(true);
-      let parsedResult: unknown;
-      let parsedVariables: Record<string, unknown> | undefined;
-      if (markerIndex >= 0) {
-        try {
-          const payload = JSON.parse(lines[markerIndex].slice('__MAM_RESULT__'.length)) as {
-            result?: unknown;
-            variables?: Record<string, unknown>;
-          };
-          parsedResult = payload.result;
-          if (payload.variables && Object.keys(payload.variables).length > 0) parsedVariables = payload.variables;
-        } catch { /* ignore */ }
-        lines.splice(markerIndex, 1);
-      }
-      const cleanStdout = lines.join('\n').trim();
-      return {
-        language: 'python',
-        status: outcome.ok ? 'ok' : 'error',
-        stdout: cleanStdout || undefined,
-        stderr: outcome.stderr.trim() || undefined,
-        result: parsedResult ?? undefined,
-        variables: parsedVariables,
-        error: outcome.ok ? undefined : (outcome.stderr.trim() || `python exited with an error`),
-        durationMs: Date.now() - started,
-      };
-    }
-
-    return { language: 'python', status: 'skipped', error: lastError || 'python interpreter not found', durationMs: Date.now() - started };
-  } finally {
-    await rm(dir, { recursive: true, force: true }).catch(() => undefined);
-  }
 }
 
 interface LirImplementationRun {
@@ -1646,14 +1518,22 @@ async function executeRun(options: RunOptions): Promise<ExecutionResult> {
         options: { timeout: Number(options.timeout) || DEFAULT_TIMEOUT_MS },
       });
 
-      // Behaviour, not just structure: run the ## Python implementation with
-      // the ## Examples demo calls, so output reflects what the module does.
-      const pythonExecution = await executePythonImplementation(
+      // Behaviour, not just structure: execute embedded code blocks in their
+      // native runtimes (Python, Node, Shell, PowerShell, Go, Rust) so output
+      // reflects what the module actually does.
+      const executions = await executeCodeBlockSections(
         result.ast,
         inputs as Record<string, unknown>,
         Number(options.timeout) || DEFAULT_TIMEOUT_MS,
+        { projectRoot: findProjectRoot(filePath) },
       );
-      if (pythonExecution) trace.add('execute', `Python implementation: ${pythonExecution.status}`);
+      if (executions.length > 0) {
+        trace.add(
+          'execute',
+          `Code blocks: ${executions.map((item) => `${item.language}=${item.status}`).join(', ')}`,
+        );
+      }
+      const failedExecutions = executions.filter((item) => item.status === 'error');
 
       // Host-language implementations are invoked only when the module
       // explicitly declares them. Pure native modules remain runtime-free.
@@ -1676,17 +1556,24 @@ async function executeRun(options: RunOptions): Promise<ExecutionResult> {
         .map((item) => `LIR[${item.id}] ${item.error?.code ?? 'LIR_INVOKE_FAILED'}: ${item.error?.message ?? 'failed'}`);
 
       const output: Record<string, unknown> = { ...(execResult.output ?? {}) };
-      if (pythonExecution) output.execution = pythonExecution;
+      if (executions.length === 1) {
+        output.execution = executions[0];
+      } else if (executions.length > 1) {
+        // Keep `execution` as the first language for backwards compatibility,
+        // and expose every language result through `executions`.
+        output.execution = executions[0];
+        output.executions = executions;
+      }
       if (lirExecution) output.lir = lirExecution;
 
       return {
         success: execResult.success
-          && pythonExecution?.status !== 'error'
+          && failedExecutions.length === 0
           && (lirExecution?.ok ?? true),
         output,
         errors: [
           ...(execResult.error ? [execResult.error] : []),
-          ...(pythonExecution?.status === 'error' && pythonExecution.error ? [pythonExecution.error] : []),
+          ...failedExecutions.map((item) => item.error ?? `${item.language} execution failed`),
           ...lirErrors,
         ],
         warnings: [],
@@ -1696,7 +1583,11 @@ async function executeRun(options: RunOptions): Promise<ExecutionResult> {
           native: true,
           module: module.name,
           type: module.moduleType,
-          pythonExecution: pythonExecution?.status ?? 'none',
+          pythonExecution: executions.find((item) => item.language === 'python')?.status ?? 'none',
+          javascriptExecution: executions.find((item) => item.language === 'javascript' || item.language === 'typescript')?.status ?? 'none',
+          executions: executions.length > 0
+            ? executions.map((item) => ({ language: item.language, status: item.status }))
+            : 'none',
           lir: lirExecution ? (lirExecution.ok ? 'ok' : 'error') : 'none',
         },
         trace: trace.getEntries(),

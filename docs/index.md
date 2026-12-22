@@ -14,6 +14,7 @@
 | [plan.md](../plan.md) | Project plan (v1) |
 | [plan-v2.md](../plan-doc/plan-v2.md) | Project plan (v2) |
 | [usage.md](./usage.md) | Complete usage guide |
+| [codeblocks.md](./guides/codeblocks.md) | Code blocks guide (native execution, supported languages, result contract) |
 | [LIR.md](./architecture/LIR.md) | Language Interoperability Runtime (Python, JavaScript, TypeScript) |
 
 ---
@@ -158,6 +159,7 @@ graph TB
 | Document | Path | Description |
 |----------|------|-------------|
 | Creating Modules | `docs/guides/creating-modules.md` | How to create modules |
+| Code Blocks | `docs/guides/codeblocks.md` | Native code-block execution guide |
 | Building Plugins | `docs/guides/building-plugins.md` | How to build plugins |
 | Custom Runtimes | `docs/guides/custom-runtimes.md` | How to add runtimes |
 | CLI Usage | `docs/guides/cli-usage.md` | CLI command guide |

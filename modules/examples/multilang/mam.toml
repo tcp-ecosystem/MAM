@@ -1,0 +1,18 @@
+# MAM Project Manifest - native multi-language code-block example.
+
+[project]
+name = "multilang"
+version = "1.0.0"
+description = "Python and JavaScript code blocks executed by one MAM system"
+license = "MIT"
+authors = ["MAM Team"]
+
+[build]
+entry = "system.mam"
+modules = [
+  "system.mam",
+  "modules/**/*.mam",
+  "modules/**/*.mam.md",
+]
+outDir = "dist"
+targets = ["python", "javascript"]

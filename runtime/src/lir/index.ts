@@ -27,6 +27,12 @@ export {
 } from './types.js';
 
 export { LirError, isLirError, errorMessage } from './errors.js';
+export { filterEnvironment } from './env.js';
+export {
+  runProcess,
+  type ProcessOutcome,
+  type ProcessRequest,
+} from './process.js';
 export {
   DEFAULT_EXPORT_FOR_LANGUAGE,
   parseImplementationDeclarations,
