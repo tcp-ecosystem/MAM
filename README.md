@@ -409,26 +409,47 @@ mam run hello.mam.py                    # compiled target routes to python
 mam run hello.mam.js                    # compiled target routes to node
 ```
 
-When a module carries a `## Python` section, `mam run` also executes that
-implementation with the demo calls from `## Examples` and returns the real
-result, not just the parsed manifest:
+When a module carries executable code-block sections, `mam run` runs them in
+their native runtimes and returns real results, not just the parsed manifest:
+
+- **Python** (`## Python`), **JavaScript/TypeScript** (`## JavaScript`,
+  `## TypeScript`), **Shell** (`## Shell`), **PowerShell** (`## PowerShell`),
+  **Go** (`## Go`), and **Rust** (`## Rust`) are supported. Same-language
+  `## Tests` and `## Examples` blocks run in the same language process;
+  different languages run in separate subprocesses.
+- Single-language modules report `output.execution`; multi-language modules
+  keep `output.execution` for the first result and expose all results in
+  `output.executions`.
+- Missing runtimes, exceptions, assertion failures, timeouts, output overflow
+  (1 MiB per stream), and non-JSON results fail the run with diagnostics.
+- Node resolves project-relative imports and `node_modules` from the project
+  root; Python adds the project root to `sys.path`.
+- Code blocks run as subprocesses with filtered environments, process-tree
+  timeouts, and output caps. This is **not a sandbox**: only run trusted `.mam`
+  modules. See the [Code Blocks Guide](./docs/guides/codeblocks.md).
+
+Example single-language result:
 
 ```json
 {
-  "name": "Knowledge Graph Builder",
-  "steps": 4,
-  "execution": {
-    "language": "python",
-    "status": "ok",
-    "stdout": "1",
-    "result": { "entity_count": 1, "query_result": { "found": true } },
-    "durationMs": 238
+  "success": true,
+  "output": {
+    "execution": {
+      "language": "python",
+      "status": "ok",
+      "result": { "entity_count": 1, "query_result": { "found": true } },
+      "durationMs": 238
+    }
   }
 }
 ```
 
-`execution.status` is `ok`, `error`, or `skipped` (no Python interpreter on
-`PATH`); execution errors fail the run instead of being hidden.
+External implementation files (ordinary Python and Node JS/TS) can also be
+declared under frontmatter `implementations:` and composed with `inputFrom`.
+Use `mam lir probe|list|invoke` to inspect and call them directly; `mam run`
+composes them in document order. See [LIR](./docs/architecture/LIR.md) and the
+runnable [interop example](./modules/examples/interop/) and
+[multilang example](./modules/examples/multilang/).
 
 ### Project Composition (`mam.toml`)
 
@@ -821,7 +842,7 @@ MAM/
 │       ├── evaluation-engine.ts #   Evaluation
 │       ├── observability.ts     #   Observability
 │       └── sandbox.ts           #   Sandboxing
-├── cli/                     # Command-line interface (45 commands + aliases)
+├── cli/                     # Command-line interface (52 top-level entries: 51 commands + help; aliases)
 │   └── src/project/         #   mam.toml project composition (TOML, loader, graph)
 ├── plugins/                 # Plugin system
 │   ├── api/                 # Plugin API
@@ -899,19 +920,19 @@ MAM/
 
 | Metric | Value |
 |--------|-------|
-| Workspace Packages | 58 (+ root) |
-| Source TypeScript Files | 225+ |
-| Test TypeScript Files | 264 |
-| Total Tests | 7,000+ (all passing) |
-| CLI Commands | 45 (+ `help`, `version`, aliases) |
+| Workspace Packages | 31 leaf (30 publishable + 1 private) |
+| SDK Directories | 12 (`core`, JavaScript, TypeScript + 9 language SDKs) |
+| Editor Integrations | 14 under `desktop-extension/` |
+| Docs Files | 41 under `docs/` (no stable site URL yet) |
+| Test Baseline | 4,039 verified 2026-10-07; later LIR/code-block suites targeted |
+| CLI Entries | 52 top-level (51 commands + `help`; aliases included) |
 | Compiler Targets | 16 |
 | V2 Runtime Engines | 22/22 |
-| V2 Runtime Lines | ~11,000 |
 | Module Types | 19 |
 | Templates | 19 type folders |
-| Example Projects | 5 suites + per-type folders |
+| Example Folders | 27 (83 `.mam` files, twin-identical, 83/83 run) |
 | Registry Tests | 654 (400 server + 123 api + 131 client) |
-| Native Execution | ✅ `mam run system.mam` |
+| Native Execution | `mam run system.mam`; code blocks (Python, JS/TS, Shell, PowerShell, Go, Rust) + LIR |
 | Development Phases | 17/17 complete |
 
 ---

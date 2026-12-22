@@ -98,10 +98,10 @@ what is implemented, what was under-documented, and what remains open.
   all execution was sandboxed; they now describe native subprocess hardening and
   the non-sandbox trust boundary. `docs/api/cli.md` now documents `mam run`
   (current options), `mam lir`, and `mam new`; `docs/api/sdk.md` now covers all
-  12 SDK directories and correct package names; `usage.md`, `purpose.md`, and
-  `scope.md` no longer claim 45 commands or 7,000+ tests. `README.md` still has
-  an older 45-command tree annotation and 7,000+ test line; those were left for
-  the concurrent README edits to settle.
+  12 SDK directories and correct package names; `usage.md`, `purpose.md`,
+  `scope.md`, and the README statistics/command tree no longer claim 45 commands
+  or 7,000+ tests. README native-execution docs now cover multi-language code
+  blocks and LIR.
 
 ### Not yet implemented / open
 
