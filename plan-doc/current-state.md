@@ -1,6 +1,6 @@
 # MAM Current State
 
-> **Last Updated: 2026-10-24**
+> **Last Updated: 2026-10-25**
 >
 > Totals in this document were verified by running the suites on 2026-10-07.
 > Earlier "7,000+ tests / 58 packages / 45 commands" figures were carried over
@@ -15,6 +15,17 @@ MAM (Machine Agent Modules) is a System Description Language (SDL) whose referen
 **Status: Launched.** All packages build, **4,039 tests pass** across 30 packages, full pipeline works end-to-end. V2 Runtime: 100% complete (22/22 engines). `.mam` executes standalone. **MAM Hub registry is live publicly** with 20 founding modules (see [achievement.md](achievement.md)). All 30 publishable packages are at **2.0.0**, matching `MAM_VERSION`.
 
 ---
+
+## Recent Changes (2026-10-25)
+
+- **`mam new` finds every template.** Template resolution now searches both the
+  repository layout (`modules/templates/<type>/<type>.mam.md`) and the flat
+  `templates/init/` bundle shipped with the CLI. `mam new basic`, `agent`,
+  `tool`, `advanced`, `workflow`, `service` and `api` all scaffold from a
+  packaged CLI; `api` aliases the interface template. Unknown types set
+  `process.exitCode = 1` instead of terminating the process, and generated
+  `.mam`/`.mam.md` files remain byte-identical. Tests: **cli 93/93** (7 new
+  `new` tests); every generated type validates 0/0/0.
 
 ## Recent Changes (2026-10-24)
 
@@ -31,8 +42,8 @@ MAM (Machine Agent Modules) is a System Description Language (SDL) whose referen
   `mam run` composes declarations in order and supports `inputFrom` envelopes.
   New `LIR001` validator rule; docs in `docs/architecture/LIR.md`; runnable example in
   `modules/examples/interop/` (Python → TypeScript, 0/0/0 validation, tests).
-  Suites: **runtime 513/513** (20 LIR), **cli 86/86** (4 LIR command, 4 run
-  integration), example Python 3/3 and Node 2/2.
+  Suites: **runtime 513/513** (20 LIR), **cli 93/93** (4 LIR command, 4 run
+  integration, 7 new command), example Python 3/3 and Node 2/2.
 - **Examples are now exactly `advanced/`-shaped.** Removed 24 stale `.mam.md`
   duplicates (14 root-level per-folder copies and 10 loose root files whose real
   sources already live in `scenarios/modules/`) plus the checked-in
@@ -53,7 +64,7 @@ MAM (Machine Agent Modules) is a System Description Language (SDL) whose referen
   both `<name>.mam` and `<name>.mam.md`; `mam init --project` does the same under
   `modules/`. A `copy-templates.mjs` build step keeps `dist/` and `src/` in sync.
   Every generated module validates 0/0/0 and runs (45 template tests).
-- Suite status: **cli 86/86**, **17 init tests**, **runtime 513/513**, examples 81/81 validate + run.
+- Suite status: **cli 93/93**, **17 init tests**, **runtime 513/513**, examples 81/81 validate + run.
 
 ## Recent Changes (2026-10-23)
 

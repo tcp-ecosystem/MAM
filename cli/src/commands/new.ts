@@ -5,7 +5,7 @@
  * Emits both the canonical `.mam` and the `.mam.md` source form.
  */
 
-import { readFile, writeFile, mkdir, access } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, access, readdir } from 'node:fs/promises';
 import { join, resolve, dirname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import chalk from 'chalk';
@@ -32,21 +32,24 @@ const TYPE_TO_TEMPLATE: Record<string, string> = {
   component: 'component',
   resource: 'resource',
   plugin: 'plugin',
-  api: 'api',
+  api: 'interface',
 };
 
 async function exists(path: string): Promise<boolean> {
   try { await access(path); return true; } catch { return false; }
 }
 
-/** Locate the bundled templates directory. */
-export async function findTemplatesDir(): Promise<string | null> {
+/** Locate template directories in priority order. */
+async function findTemplateDirectories(): Promise<string[]> {
   const candidates: string[] = [];
 
   try {
     const here = dirname(fileURLToPath(import.meta.url)); // .../cli/dist/commands
     candidates.push(resolve(here, '..', '..', '..', 'modules', 'templates'));
     candidates.push(resolve(here, '..', '..', 'modules', 'templates'));
+    // Templates bundled with the CLI package. `dist/templates/init` in a build
+    // and `src/templates/init` in tests.
+    candidates.push(resolve(here, '..', 'templates', 'init'));
   } catch {
     // import.meta may be unavailable in some bundlers
   }
@@ -59,21 +62,56 @@ export async function findTemplatesDir(): Promise<string | null> {
     dir = parent;
   }
 
+  const found: string[] = [];
   for (const candidate of candidates) {
-    if (await exists(candidate)) return candidate;
+    if (await exists(candidate) && !found.includes(candidate)) found.push(candidate);
+  }
+  return found;
+}
+
+/** Locate the primary bundled templates directory. */
+export async function findTemplatesDir(): Promise<string | null> {
+  const dirs = await findTemplateDirectories();
+  return dirs[0] ?? null;
+}
+
+/**
+ * Resolve one template by name.
+ *
+ * The repository stores templates either as `<dir>/<name>.mam.md` or under a
+ * type directory (`<dir>/<name>/<name>.mam.md`). The CLI package also ships a
+ * flat `templates/init` fallback for installations without the repository.
+ */
+async function findTemplatePath(templateName: string): Promise<string | null> {
+  for (const dir of await findTemplateDirectories()) {
+    const direct = join(dir, `${templateName}.mam.md`);
+    if (await exists(direct)) return direct;
+
+    const nested = join(dir, templateName, `${templateName}.mam.md`);
+    if (await exists(nested)) return nested;
+
+    for (const variant of ['basic', 'advanced']) {
+      const variantPath = join(dir, templateName, `${templateName}-${variant}.mam.md`);
+      if (await exists(variantPath)) return variantPath;
+    }
   }
   return null;
 }
 
 export async function listTemplateTypes(): Promise<string[]> {
-  const dir = await findTemplatesDir();
-  if (!dir) return [];
-  const { readdir } = await import('node:fs/promises');
-  const entries = await readdir(dir);
-  return entries
-    .filter((e) => e.endsWith('.mam.md') || e.endsWith('.mam'))
-    .map((e) => e.replace(/\.mam\.md$/, ''))
-    .sort();
+  const names = new Set<string>();
+  for (const dir of await findTemplateDirectories()) {
+    const entries = await readdir(dir, { withFileTypes: true });
+    for (const entry of entries) {
+      if (entry.isFile() && entry.name.endsWith('.mam.md')) {
+        names.add(entry.name.replace(/\.mam\.md$/, ''));
+      } else if (entry.isDirectory()) {
+        const canonical = join(dir, entry.name, `${entry.name}.mam.md`);
+        if (await exists(canonical)) names.add(entry.name);
+      }
+    }
+  }
+  return [...names].sort();
 }
 
 // ============================================================================
@@ -145,18 +183,6 @@ export function toTitleCase(value: string): string {
  */
 export function stripExtension(value: string): string {
   return value.replace(/\.mam(\.md)?$/, '');
-}
-
-function slug(value: string): string {
-  return value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-}
-
-function titleCase(value: string): string {
-  return value
-    .split(/[-_\s]+/)
-    .filter(Boolean)
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-    .join(' ');
 }
 
 // ============================================================================
@@ -237,10 +263,8 @@ export function renderTemplate(content: string, vars: TemplateVars): string {
  * @returns the generated source, or `undefined` when the template is missing.
  */
 export async function renderTemplateByName(templateName: string, name: string): Promise<string | undefined> {
-  const templatesDir = await findTemplatesDir();
-  if (!templatesDir) return undefined;
-  const templatePath = join(templatesDir, `${templateName}.mam.md`);
-  if (!(await exists(templatePath))) return undefined;
+  const templatePath = await findTemplatePath(templateName);
+  if (!templatePath) return undefined;
   return renderTemplate(await readFile(templatePath, 'utf-8'), templateVars(name, templateName));
 }
 
@@ -508,27 +532,17 @@ export async function newCommandInteractive(
  */
 export async function newCommand(type: string, name: string, options: NewOptions = {}): Promise<string[]> {
   const templateName = TYPE_TO_TEMPLATE[type] ?? type;
-  const templatesDir = await findTemplatesDir();
+  const content = await renderTemplateByName(templateName, name);
 
-  if (!templatesDir) {
-    console.error(chalk.red('Could not locate the MAM templates directory (modules/templates).'));
-    process.exit(1);
-  }
-
-  const templatePath = join(templatesDir, `${templateName}.mam.md`);
-  if (!(await exists(templatePath))) {
+  if (content === undefined) {
     const available = await listTemplateTypes();
     console.error(chalk.red(`Unknown template type: "${type}".`));
     if (available.length > 0) console.error(chalk.gray(`Available: ${available.join(', ')}`));
-    process.exit(1);
+    process.exitCode = 1;
+    return [];
   }
 
-  let content = await readFile(templatePath, 'utf-8');
-  const id = slug(name);
-  const displayName = titleCase(name);
-  content = content
-    .replace(/^id:\s*.*$/m, `id: ${id}`)
-    .replace(/^name:\s*.*$/m, `name: ${displayName}`);
+  const displayName = templateVars(name, templateName).name;
 
   // Choose output directory: explicit, else project `modules/`, else cwd.
   let outDir = options.dir ? resolve(options.dir) : process.cwd();
@@ -549,7 +563,8 @@ export async function newCommand(type: string, name: string, options: NewOptions
   for (const path of [mamPath, mdPath]) {
     if ((await exists(path)) && !options.force) {
       console.error(chalk.red(`File already exists: ${path}. Use --force to overwrite.`));
-      process.exit(1);
+      process.exitCode = 1;
+      return [];
     }
   }
 

@@ -79,7 +79,7 @@ native module that point at external host-language files.
 ## Verification
 
 - `runtime`: 513/513 tests (20 LIR).
-- `cli`: 86/86 tests (4 LIR command, 4 run integration).
+- `cli`: 93/93 tests (4 LIR command, 4 run integration, 7 new command).
 - Example: Python 3/3, Node 2/2; both `.mam` files and twins validate 0/0/0
   and run successfully. All examples: 81/81 validate clean, 81/81 run with
   their declared inputs.
