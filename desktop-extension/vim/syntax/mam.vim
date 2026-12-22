@@ -61,10 +61,10 @@ if has("syntax")
 endif
 
 if s:mam_had_yaml
-  syn region mamFrontmatter start="^---\s*$" end="^---\s*$" keepend
+  syn region mamFrontmatter start="\%^---\s*$" end="^---\s*$" keepend
         \ contains=@mamYaml,mamFrontmatterFence
 else
-  syn region mamFrontmatter start="^---\s*$" end="^---\s*$" keepend
+  syn region mamFrontmatter start="\%^---\s*$" end="^---\s*$" keepend
         \ contains=mamYamlKey,mamYamlValue,mamFrontmatterFence
 endif
 
@@ -85,22 +85,24 @@ syn match mamHeadingH6 "^######\s.*$" contains=mamHeadingMarker,@Spell
 
 " ---------------------------------------------------------------------------
 " Fenced code blocks: ```lang ... ```.
-" The mermaid variant is declared first so the more specific start pattern
-" wins over the generic fence at the same buffer position. Both are declared
-" before the inline-code region below so a `` ``` `` fence is consumed by the
-" block (matching a ```` ``` ```` fence would otherwise start an inline ``
-" region at the very same buffer position).
+" The generic fence is declared before the mermaid variant because Vim gives
+" later-defined syntax items priority when their matches start at the same
+" buffer position; declaring mermaid last lets the more specific start
+" pattern win for ```mermaid fences. Both are declared before the inline-code
+" region below so a `` ``` `` fence is consumed by the block (matching a
+" ```` ``` ```` fence would otherwise start an inline `` region at the very
+" same buffer position).
 " ---------------------------------------------------------------------------
+syn region mamCodeBlock start="^```\S*" end="^```\s*$" keepend
+      \ contains=mamCodeBlockFence,mamOperatorEdge
+syn match  mamCodeBlockFence "^```\S*\|^```\s*$" contained
+
 syn region mamMermaidBlock start="^```mermaid\s*$" end="^```\s*$" keepend
       \ contains=mamMermaidKeyword,mamMermaidArrow,mamMermaidString
 syn keyword mamMermaidKeyword graph flowchart sequenceDiagram classDiagram
       \ stateDiagram erDiagram gantt journey pie contained
 syn match  mamMermaidArrow "-->\|-->>\|->\|==>\|--" contained
 syn match  mamMermaidString "\"[^\"]*\"" contained
-
-syn region mamCodeBlock start="^```\w*" end="^```\s*$" keepend
-      \ contains=mamCodeBlockFence,mamOperatorEdge
-syn match  mamCodeBlockFence "^```\w*\|^```\s*$" contained
 
 " ---------------------------------------------------------------------------
 " Inline formatting: bold, italic, inline code.

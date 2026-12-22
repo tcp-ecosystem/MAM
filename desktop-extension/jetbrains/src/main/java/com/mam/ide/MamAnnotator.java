@@ -34,20 +34,31 @@ public final class MamAnnotator implements Annotator {
       return;
     }
     try {
-      Process process = new ProcessBuilder("mam", "validate", path).start();
-      String stderr = readAll(process.getErrorStream());
-      readAll(process.getInputStream());
+      Process process = new ProcessBuilder("mam", "validate", path)
+          .redirectErrorStream(true)
+          .start();
+      String output = readAll(process.getInputStream());
       int exitCode = process.waitFor();
-      if (exitCode != 0 && !stderr.isEmpty()) {
-        for (String message : stderr.split("\\R")) {
-          if (message.isBlank()) {
+      if (exitCode != 0) {
+        String message = output.isBlank()
+            ? "mam validate exited with code " + exitCode
+            : output.trim();
+        for (String line : message.split("\\R")) {
+          if (line.isBlank()) {
             continue;
           }
-          AnnotationBuilder builder = holder.newAnnotation(HighlightSeverity.ERROR, message.trim());
-          builder.range(new TextRange(0, 0)).create();
+          AnnotationBuilder builder = holder.newAnnotation(HighlightSeverity.ERROR, line.trim());
+          int textLength = file.getTextLength();
+          if (textLength > 0) {
+            builder.range(new TextRange(0, Math.min(1, textLength)));
+          }
+          builder.create();
         }
       }
-    } catch (IOException | InterruptedException e) {
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      LOG.warn("Interrupted while running 'mam validate' for " + path, e);
+    } catch (IOException e) {
       LOG.warn("Failed to run 'mam validate' for " + path, e);
     }
   }

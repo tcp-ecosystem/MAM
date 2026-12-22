@@ -18,7 +18,7 @@
   ],
   "repository": {
     "frontmatter": {
-      "begin": "^---\\s*$",
+      "begin": "\\A---\\s*$",
       "end": "^---\\s*$",
       "beginCaptures": { "0": { "name": "punctuation.definition.frontmatter.mam" } },
       "endCaptures": { "0": { "name": "punctuation.definition.frontmatter.mam" } },

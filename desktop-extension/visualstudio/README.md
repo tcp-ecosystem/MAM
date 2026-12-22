@@ -1,73 +1,93 @@
 # MAM Language Support — Visual Studio (full IDE)
 
-Syntax highlighting and language support for MAM (Machine Agent Modules) files
-(`*.mam` and `*.mam.md`) in the full Visual Studio IDE on Windows.
+MAM (Machine Agent Modules) language support assets for the full Visual Studio
+IDE on Windows: a standalone TextMate grammar (`*.mam` and `*.mam.md`), a valid
+VSIX `PackageManifest`, a `.pkgdef` registration file, a language configuration
+file, and a registration reference note.
 
-Visual Studio colorizes files through **TextMate grammars** (the same grammar
-technology VS Code uses). The canonical grammar lives at
-`../vscode/syntaxes/mam.tmLanguage.json`; this folder ships a byte-identical
-copy at `syntaxes/mam.tmLanguage.json` (scope name `text.html.markdown.mam`).
+Visual Studio colorizes files through **TextMate grammars**. This folder ships
+a simplified standalone grammar with root scope `text.html.markdown.mam` and
+file types `mam` and `mam.md`. It is **not** a byte-identical copy of the full
+VS Code grammar in `../vscode/syntaxes/mam.tmLanguage.json` (it is much smaller
+and covers a subset of scopes; the Zed grammar uses the same simplified
+content).
 
-## How Visual Studio consumes TextMate grammars
+## Features
 
-Visual Studio (2019+) loads TextMate grammars from a **Grammars** folder inside
-an installed extension package and registers them through a **`.pkgdef`** file
-that writes to the `TextMate` registry root:
+- **TextMate grammar** (`syntaxes/mam.tmLanguage.json`):
+  - YAML frontmatter anchored to the start of the file (`\A---` ... `---`):
+    fence punctuation, `key: value` pairs (key as tag, value as unquoted
+    string)
+  - ATX headings `#` through `####+`
+  - bold, italic, inline code, Markdown links, lists, and single-line HTML
+    comments `<!-- ... -->`
+  - fenced code blocks (triple-backtick fences with optional language tag);
+    inside code blocks only `->` / `=>` edge operators are highlighted
+  - MAM section keywords (`Purpose`, `Inputs`, `Outputs`, `Capabilities`,
+    `Rules`, `Workflow`, `Dependencies`, `Permissions`, `Tests`, `Examples`,
+    `References`), flags (`required`, `optional`, `yes`, `no`, `true`,
+    `false`), and operators (`->`, `=>`, `|`)
+  - Root scope: `text.html.markdown.mam`
+- **VSIX `PackageManifest`** (`MAM.vsixmanifest`): identity `MAMLanguage`,
+  version `2.0.0`, publisher `tcp-ecosystem`, display name `MAM Language`,
+  `MoreInfo` `https://github.com/tcp-ecosystems/MAM`, tags
+  `mam, markdown, language`; targets `Microsoft.VisualStudio.Community`
+  `[17.0,18.0)` with the `.NET Framework` dependency and Visual Studio core
+  editor prerequisite. Declares `languages.pkgdef` as a
+  `Microsoft.VisualStudio.VsPackage` asset.
+- **Registration file** (`languages.pkgdef`):
+  - registers the TextMate grammar repository:
+    `[$RootKey$\TextMate\Repositories]` → `"MAM"="$PackageFolder$\syntaxes"`
+  - associates `.mam` and `.mam.md` with the Markdown file icon in Solution
+    Explorer (`[$RootKey$\ShellFileAssociations]`)
+  - maps `text.html.markdown.mam` to
+    `$PackageFolder$\mam-language-configuration.json` under
+    `[$RootKey$\TextMate\LanguageConfiguration\GrammarMapping]`
+- **Language configuration** (`mam-language-configuration.json`): block
+  comments `<!-- -->`, brackets and auto-closing/surrounding pairs (`[]`,
+  `()`, backticks, `**`, `*`), `<!-- #region ... -->` / `<!-- #endregion -->`
+  folding markers, on-enter rules for lists, task lists, tables, headings,
+  code fences, and blockquotes, and indentation rules.
+- **Registration reference** (`textmate-grammar-registration.md`): explains
+  grammar repository registration via `.pkgdef`, file associations, language
+  configuration mapping for VS 2022+, and the built-in Starterkit location.
 
-```pkgdef
-[$RootKey$\TextMate\Repositories]
-"MAM"="$PackageFolder$\Grammars"
-```
+### Scope of the grammar
 
-The grammar's `scopeName` (`text.html.markdown.mam`) is what identifies the language. File
-extensions are associated with Solution Explorer icons via
-`[$RootKey$\ShellFileAssociations]`. For editing features (comment toggling,
-bracket matching), VS 2022+ uses a `language-configuration.json` registered
-under `[$RootKey$\TextMate\LanguageConfiguration\GrammarMapping]`.
+The grammar does not implement tables, blockquotes, strikethrough, images,
+mermaid-specific scopes, or embedded-language delegation.
 
-## Path A — Build and install a VSIX (recommended)
+## Install
 
-1. Install the **Visual Studio extension development** workload (via the Visual
-   Studio Installer) and the Visual Studio SDK.
-2. Create a new **VSIX Project** (`File > New > Project`, search `vsix`).
-3. Add `MAM.vsixmanifest` from this folder as the extension manifest.
-   (When packaged, the manifest inside the `.vsix` must be named
-   `extension.vsixmanifest`.)
-4. Add the grammar so it ships in the package:
-   - Create a `Grammars` folder in the project.
-   - Add `syntaxes/mam.tmLanguage.json` to it.
-   - Set **Build Action = Content**, **Include in VSIX = True** for the file.
-5. Add a `languages.pkgdef` file (Content, Include in VSIX = True) that
-   registers the grammar repository and file associations:
+### Path A — build a VSIX in a Visual Studio extension project
 
-   ```pkgdef
-   ; Registers the MAM grammar repository with Visual Studio
-   [$RootKey$\TextMate\Repositories]
-   "MAM"="$PackageFolder$\Grammars"
-
-   ; Associate icons with MAM file extensions in Solution Explorer
-   [$RootKey$\ShellFileAssociations\.mam]
-   "DefaultIconMoniker"="KnownMonikers.MarkdownFile"
-   [$RootKey$\ShellFileAssociations\.mam.md]
-   "DefaultIconMoniker"="KnownMonikers.MarkdownFile"
-   ```
-
-6. Register the `.pkgdef` as an asset in the manifest:
+1. Install the **Visual Studio extension development** workload (via the
+   Visual Studio Installer) and the Visual Studio SDK.
+2. Create a new **VSIX Project** (*File > New > Project*, search `vsix`).
+3. Use `MAM.vsixmanifest` as the project's `source.extension.vsixmanifest`
+   (packaged inside the `.vsix` as `extension.vsixmanifest`).
+4. Include the grammar and language configuration in the VSIX so the
+   `$PackageFolder$` paths in `languages.pkgdef` resolve:
+   - `syntaxes/mam.tmLanguage.json` → packaged as `syntaxes\mam.tmLanguage.json`
+   - `mam-language-configuration.json` → packaged at the package root
+   - Set **Build Action = Content**, **Include in VSIX = True** for both.
+5. Include `languages.pkgdef` as Content / Include in VSIX; the manifest
+   already registers it:
 
    ```xml
-   <Asset Type="Microsoft.VisualStudio.VsPackage" Path="languages.pkgdef" />
+   <Asset Type="Microsoft.VisualStudio.VsPackage" d:Path="languages.pkgdef" />
    ```
 
-7. Build the project. Press **F5** to launch the Experimental Instance, or
-   double-click the generated `.vsix` in `bin\Debug` / `bin\Release` to install
-   into your daily instance. Open a `.mam` file and verify colorization.
+6. Build the project. Press **F5** to launch the Experimental Instance, or
+   install the generated `.vsix` from `bin\Debug` / `bin\Release`. Open a
+   `.mam` file and verify colorization.
 
-## Path B — Copy the grammar (quick and simple)
+### Path B — copy the grammar into the built-in Starterkit
 
-For local/one-off use you can copy the grammar into the built-in TextMate
-Starterkit folder that Visual Studio loads at startup:
+For local/one-off use, copy `syntaxes/mam.tmLanguage.json` into Visual Studio's
+TextMate Starterkit grammar folder:
 
-```
+```text
 %ProgramFiles(x86)%\Microsoft Visual Studio\<version>\<SKU>\
   Common7\IDE\CommonExtensions\Microsoft\TextMate\Starterkit\Grammars
 ```
@@ -76,18 +96,31 @@ For Visual Studio 2022 (x64) the path is under `%ProgramFiles%` instead of
 `%ProgramFiles(x86)%`.
 
 - Requires an elevated (Administrator) copy.
-- No packaging or build step needed — restart VS and open a `.mam` file.
+- Restart Visual Studio and open a `.mam` file.
 - **Caveat**: the folder is part of the VS installation and is reset on repair,
-  update, or reinstall. For anything durable or shareable, use Path A (VSIX).
+  update, or reinstall. Use Path A for anything durable or shareable.
 
-## Project layout
+## Files
 
 | Path | Purpose |
-| --- | --- |
-| `README.md` | This guide: VSIX build/install and copy-the-grammar paths |
-| `syntaxes/mam.tmLanguage.json` | Byte-identical copy of the canonical MAM TextMate grammar |
-| `MAM.vsixmanifest` | VSIX manifest scaffold (identity `MAMLanguage`, v2.0.0) |
-| `textmate-grammar-registration.md` | Where and how VS discovers/registers the grammar |
+|------|---------|
+| `README.md` | This guide |
+| `syntaxes/mam.tmLanguage.json` | Simplified standalone TextMate grammar (root scope `text.html.markdown.mam`, file types `mam`, `mam.md`, frontmatter anchored with `\A---`) |
+| `MAM.vsixmanifest` | Valid VSIX `PackageManifest` (identity `MAMLanguage`, version `2.0.0`, publisher `tcp-ecosystem`, declares `languages.pkgdef` asset) |
+| `languages.pkgdef` | Registers the grammar repository (`$PackageFolder$\syntaxes`), file associations, and language configuration mapping |
+| `mam-language-configuration.json` | Editing configuration: comments, brackets/pairs, region folding markers, on-enter and indentation rules |
+| `textmate-grammar-registration.md` | How Visual Studio discovers/registers TextMate grammars, file associations, language configuration, and Starterkit location |
+
+## Language support
+
+- File extensions: `.mam`, `.mam.md`
+- Grammar: TextMate JSON (`syntaxes/mam.tmLanguage.json`)
+- Root scope: `text.html.markdown.mam`
+- Highlighting: native Visual Studio TextMate grammar subset (frontmatter,
+  headings, inline formatting, links, lists, comments, fenced code fences,
+  keywords, operators)
+- Language configuration: `mam-language-configuration.json` mapped by grammar
+  scope in `languages.pkgdef`
 
 ## References
 

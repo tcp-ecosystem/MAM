@@ -1,7 +1,7 @@
 <idea-plugin>
   <id>com.mam.ide</id>
   <name>MAM Language Support</name>
-  <vendor url="https://github.com/tcp-ecosystem">MAM Contributors</vendor>
+  <vendor url="https://github.com/tcp-ecosystems/MAM">MAM Contributors</vendor>
   <description><![CDATA[
     <p>Syntax highlighting, color settings and inline validation for MAM modules
     (<i>Machine Agent Modules</i>).</p>
@@ -10,6 +10,7 @@
     Errors reported by <code>mam validate</code> are highlighted in the editor.</p>
   ]]></description>
   <version>2.0.0</version>
+  <idea-version since-build="241" until-build="251.*"/>
   <change-notes><![CDATA[
     Initial scaffold release.
   ]]></change-notes>
@@ -21,6 +22,7 @@
         name="MAM File"
         language="MAM"
         extensions="mam;mam.md"
+        patterns="*.mam.md"
         implementationClass="com.mam.ide.MamFileType"
         fieldName="INSTANCE"/>
     <lang.syntaxHighlighterFactory

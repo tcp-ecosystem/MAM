@@ -2,7 +2,7 @@
   "name": "mam-language",
   "displayName": "MAM - Machine Agent Modules",
   "description": "First-class language support for MAM modules (.mam/.mam.md): syntax highlighting, snippets, CLI-based diagnostics, commands, formatting, folding, symbols, hover, and status bar.",
-  "version": "2.0.21",
+  "version": "2.0.22",
   "publisher": "arkhangellifejiggy",
   "license": "MIT",
   "icon": "./icons/extension-icon.png",
@@ -29,7 +29,14 @@
     "Formatters"
   ],
   "activationEvents": [
-    "onLanguage:mam"
+    "onLanguage:mam",
+    "onCommand:mam.validate",
+    "onCommand:mam.run",
+    "onCommand:mam.build",
+    "onCommand:mam.compile",
+    "onCommand:mam.newModule",
+    "onCommand:mam.runProject",
+    "onStartupFinished"
   ],
   "main": "./out/extension.js",
   "contributes": {
@@ -40,16 +47,8 @@
       "workbench.editorAssociations": {
         "*.mam": "default",
         "*.mam.md": "default"
-      },
-      "workbench.iconTheme": "mam-icons"
-    },
-    "iconThemes": [
-      {
-        "id": "mam-icons",
-        "label": "MAM Icons",
-        "path": "./fileicons/mam-icons-color-theme.json"
       }
-    ],
+    },
     "languages": [
       {
         "id": "mam",
@@ -61,7 +60,11 @@
           ".mam",
           ".mam.md"
         ],
-        "configuration": "./language-configuration.json"
+        "configuration": "./language-configuration.json",
+        "icon": {
+          "light": "./icons/mam-light.svg",
+          "dark": "./icons/mam-dark.svg"
+        }
       }
     ],
     "grammars": [
@@ -70,53 +73,53 @@
         "scopeName": "text.html.markdown.mam",
         "path": "./syntaxes/mam.tmLanguage.json",
         "embeddedLanguages": {
-          "source.mermaid": "mermaid",
-          "source.python": "python",
-          "source.yaml": "yaml",
-          "source.json": "json",
-          "source.js": "javascript",
-          "source.ts": "typescript",
-          "source.shell": "shellscript",
-          "source.powershell": "powershell",
-          "source.toml": "toml",
-          "source.sql": "sql",
-          "text.html.basic": "html",
-          "source.css": "css",
-          "source.diff": "diff",
-          "text.html.markdown": "markdown",
-          "text.plain": "plaintext"
+          "meta.embedded.block.mermaid": "mermaid",
+          "meta.embedded.block.python": "python",
+          "meta.embedded.block.yaml": "yaml",
+          "meta.embedded.block.json": "json",
+          "meta.embedded.block.javascript": "javascript",
+          "meta.embedded.block.typescript": "typescript",
+          "meta.embedded.block.shell": "shellscript",
+          "meta.embedded.block.powershell": "powershell",
+          "meta.embedded.block.toml": "toml",
+          "meta.embedded.block.sql": "sql",
+          "meta.embedded.block.html": "html",
+          "meta.embedded.block.css": "css",
+          "meta.embedded.block.diff": "diff",
+          "meta.embedded.block.markdown": "markdown",
+          "meta.embedded.block.plaintext": "plaintext"
         }
       }
     ],
     "commands": [
       {
         "command": "mam.validate",
-        "title": "MAM: Validate Module",
+        "title": "Validate Module",
         "category": "MAM"
       },
       {
         "command": "mam.run",
-        "title": "MAM: Run Module",
+        "title": "Run Module",
         "category": "MAM"
       },
       {
         "command": "mam.build",
-        "title": "MAM: Build Project",
+        "title": "Build Project",
         "category": "MAM"
       },
       {
         "command": "mam.compile",
-        "title": "MAM: Compile Module",
+        "title": "Compile Module",
         "category": "MAM"
       },
       {
         "command": "mam.newModule",
-        "title": "MAM: New Module",
+        "title": "New Module",
         "category": "MAM"
       },
       {
         "command": "mam.runProject",
-        "title": "MAM: Run Project",
+        "title": "Run Project",
         "category": "MAM"
       }
     ],

@@ -13,7 +13,7 @@
   // File extension mapping. Sublime matches the longest extension first, so
   // `.mam.md` is listed before `.mam` to guarantee the right grammar wins
   // for both `.mam` and `.mam.md` files.
-  "extensions": ["mam", "mam.md"],
+  "extensions": ["mam.md", "mam"],
 
   // Color scheme hints.
   //

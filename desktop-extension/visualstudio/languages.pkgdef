@@ -1,0 +1,13 @@
+; Registers the MAM TextMate grammar repository with Visual Studio.
+[$RootKey$\TextMate\Repositories]
+"MAM"="$PackageFolder$\syntaxes"
+
+; Associate icons with MAM file extensions in Solution Explorer.
+[$RootKey$\ShellFileAssociations\.mam]
+"DefaultIconMoniker"="KnownMonikers.MarkdownFile"
+[$RootKey$\ShellFileAssociations\.mam.md]
+"DefaultIconMoniker"="KnownMonikers.MarkdownFile"
+
+; Register the language configuration for VS 2022+ editing features.
+[$RootKey$\TextMate\LanguageConfiguration\GrammarMapping]
+"text.html.markdown.mam"="$PackageFolder$\mam-language-configuration.json"

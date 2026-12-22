@@ -1,19 +1,50 @@
 # MAM for Vim
 
-Syntax highlighting and file-type detection for **MAM** (Machine Agent Modules)
-in Vim. MAM files use the `.mam` and `.mam.md` extensions.
+Syntax highlighting and file-type detection for MAM (Machine Agent Modules)
+files (`.mam` and `.mam.md`) in Vim.
 
-## What's included
+The canonical TextMate grammar lives at
+[`../vscode/syntaxes/mam.tmLanguage.json`](../vscode/syntaxes/mam.tmLanguage.json)
+with root scope `text.html.markdown.mam`. The bundled `syntax/mam.vim` is a
+native Vim-syntax equivalent.
 
-| File | Purpose |
+## Features
+
+- **File-type detection** (`ftdetect/mam.vim`): grouped `mam_filetype`
+  autocommands for `*.mam` and `*.mam.md` call `setfiletype mam`, so existing
+  user/modeline filetypes are not overwritten and re-sourcing the file does
+  not duplicate autocommands.
+- **Syntax highlighting** (`syntax/mam.vim`):
+  - leading YAML frontmatter anchored to the start of the file
+    (`\%^---` ... `---`); includes `syntax/yaml.vim` when available (standard
+    Vim runtime) and falls back to plain key/value matching otherwise
+  - ATX headings `#` through `######`
+  - fenced code blocks (triple-backtick fences accepting arbitrary language
+    tags) and `mermaid` fenced blocks with mermaid keywords, arrows, and
+    strings; the mermaid rule is defined after the generic fence rule so it
+    takes priority on `mermaid` fences
+  - bold, italic, inline code, Markdown links
+  - tables (pipes and separator rows), unordered/ordered list markers,
+    blockquotes
+  - HTML comments `<!-- ... -->`
+  - MAM section keywords (`Purpose`, `Inputs`, `Outputs`, `Capabilities`,
+    `Rules`, `Workflow`, `Dependencies`, `Permissions`, `Tests`, `Examples`,
+    `References`), flags (`required`, `optional`, `yes`, `no`, `true`, `false`),
+    and `->` / `=>` edge operators
+- All highlight groups are linked with `hi def link` to standard Vim groups
+  (`Title`, `Comment`, `String`, `PreProc`, `Special`, `Statement`, `Keyword`,
+  `Operator`, `Label`, `Delimiter`, `Underlined`, `Bold`, `Italic`, etc.).
+
+This folder provides syntax highlighting and filetype detection only; it does
+not include commands or validation integration.
+
+## Files
+
+| Path | Purpose |
 |------|---------|
-| `syntax/mam.vim` | Complete MAM syntax: YAML front matter (`---` fences with real YAML highlighting), headings, lists, blockquotes, tables, inline formatting, fenced code blocks, and mermaid diagram blocks |
-| `ftdetect/mam.vim` | Auto-detects `*.mam` and `*.mam.md` and sets `filetype=mam` |
-
-The syntax is a native Vim port of the canonical TextMate grammar in
-`../vscode/syntaxes/mam.tmLanguage.json`. Every token is mapped to a
-standard Vim highlight group (`Title`, `Comment`, `String`, `PreProc`,
-`Special`, ...) via `hi def link`, so it follows your colorscheme.
+| `syntax/mam.vim` | Native Vim syntax file for MAM |
+| `ftdetect/mam.vim` | Filetype detection for `*.mam` and `*.mam.md` |
+| `README.md` | This file |
 
 ## Installation
 
@@ -22,8 +53,8 @@ standard Vim highlight group (`Title`, `Comment`, `String`, `PreProc`,
 ```bash
 # Unix / macOS
 mkdir -p ~/.vim/syntax ~/.vim/ftdetect
-cp syntax/mam.vim    ~/.vim/syntax/
-cp ftdetect/mam.vim  ~/.vim/ftdetect/
+cp syntax/mam.vim   ~/.vim/syntax/
+cp ftdetect/mam.vim ~/.vim/ftdetect/
 
 # Windows
 mkdir "$HOME\vimfiles\syntax" "$HOME\vimfiles\ftdetect"
@@ -31,34 +62,43 @@ copy syntax\mam.vim   "%USERPROFILE%\vimfiles\syntax\"
 copy ftdetect\mam.vim "%USERPROFILE%\vimfiles\ftdetect\"
 ```
 
-`~/.vim` and `~/.vimrc` are already on the runtime path, so no further
-configuration is needed. Restart Vim and open a `.mam` file.
+Restart Vim and open a `.mam` or `.mam.md` file.
 
 ### Option B — add the folder to `'runtimepath'`
 
 Add this to your `~/.vimrc`:
 
 ```vim
-set runtimepath+=~/path/to/desktop-extension/vim
+set runtimepath+=~/path/to/MAM/desktop-extension/vim
 ```
 
-Then open a `.mam` file. The `ftdetect` and `syntax` directories under the
-added path are picked up automatically.
+The `ftdetect/` and `syntax/` directories under the added path are picked up
+automatically.
 
 ### Option C — plugin managers
 
-- **vim-plug**: `Plug 'tcp-ecosystem/MAM', { 'rtp': 'desktop-extension/vim' }`
+- **vim-plug**: `Plug 'tcp-ecosystems/MAM', { 'rtp': 'desktop-extension/vim' }`
 - **Pathogen**: symlink or clone the `desktop-extension/vim` folder into
-  `~/.vim/bundle/mam`.
+  `~/.vim/bundle/mam`
 
 ## Usage
 
-- File type detection is automatic; check with `:set filetype?` (expect `mam`).
-- Force the type manually: `:setfiletype mam`.
+- Filetype detection is automatic; check with `:set filetype?` (expect `mam`).
+- Force the type manually with `:setfiletype mam`.
+
+## Language support
+
+- File extensions: `.mam`, `.mam.md`
+- Filetype: `mam`
+- Highlighting: native Vim syntax (frontmatter, headings, code/mermaid, lists,
+  tables, blockquotes, inline formatting, links, comments, keywords/operators)
+- Canonical TextMate scope for comparison: `text.html.markdown.mam`
 
 ## Notes
 
-- If `syntax/yaml.vim` is present (it ships with Vim 8+/Vim 9 as of recent
-  distributions, or via plugins), the front matter is highlighted as YAML.
-  Without it, a plain key/value fallback is used.
-- Mermaid blocks (` ```mermaid `) get keyword and arrow highlighting.
+- If `syntax/yaml.vim` is present, frontmatter is highlighted as YAML. Without
+  it (for example under `vim --clean`), a plain key/value fallback is used.
+- Mermaid blocks (`mermaid` fences) receive keyword and arrow highlighting and
+  take priority over the generic code-block rule.
+- Folding and validation are not part of this Vim folder; see the Neovim
+  folder for an optional frontmatter fold expression and `:MamValidate`.

@@ -1,12 +1,14 @@
 import { JupyterFrontEnd, JupyterFrontEndPlugin } from '@jupyterlab/application';
-import { Mode } from '@jupyterlab/codemirror';
-import { IMimeTypeRegistry } from '@jupyterlab/rendermime';
-import { ISettingRegistry } from '@jupyterlab/settingregistry';
+import { EditorLanguageRegistry, IEditorLanguageRegistry } from '@jupyterlab/codemirror';
+import { IRenderMimeRegistry } from '@jupyterlab/rendermime';
 
 const PLUGIN_ID = 'mam-jupyterlab:plugin';
 
 const MAM_EXTENSIONS = ['.mam', '.mam.md'];
 const MAM_MIME = 'text/x-mam';
+
+const MAM_TOKEN_RE =
+  /(`[^`]*`)|(->|=>|\|)|(\b(?:Purpose|Inputs|Outputs|Capabilities|Rules|Workflow|Dependencies|Permissions|Tests|Examples|References|required|optional|yes|no|true|false)\b)/;
 
 /**
  * Minimal line-based tokenizer for MAM modules.
@@ -17,75 +19,84 @@ const MAM_MIME = 'text/x-mam';
  * `text.html.markdown.mam`) so highlighting stays consistent across editors.
  */
 function createMamStreamParser(): Record<string, any> {
-  let inFrontmatter = false;
-  let inCodeBlock = false;
-
   return {
     startState(): Record<string, any> {
-      return { inFrontmatter: false, inCodeBlock: false };
+      return { inFrontmatter: false, inCodeBlock: false, atStart: true };
+    },
+
+    copyState(state: Record<string, any>): Record<string, any> {
+      return {
+        inFrontmatter: Boolean(state.inFrontmatter),
+        inCodeBlock: Boolean(state.inCodeBlock),
+        atStart: Boolean(state.atStart)
+      };
     },
 
     token(stream: any, state: Record<string, any>): string | null {
-      const line = stream.string;
+      if (stream.sol()) {
+        const line: string = stream.string;
+        const firstLine = Boolean(state.atStart);
+        state.atStart = false;
 
-      // Toggle frontmatter fences.
-      if (/^\s*---\s*$/.test(line)) {
+        if (state.inCodeBlock) {
+          if (/^\s*```/.test(line)) {
+            state.inCodeBlock = false;
+            stream.skipToEnd();
+            return 'meta';
+          }
+          stream.skipToEnd();
+          return 'string';
+        }
+
         if (state.inFrontmatter) {
-          state.inFrontmatter = false;
-        } else {
+          if (/^\s*---\s*$/.test(line)) {
+            state.inFrontmatter = false;
+            stream.skipToEnd();
+            return 'meta';
+          }
+          stream.skipToEnd();
+          return 'property';
+        }
+
+        if (/^\s*---\s*$/.test(line) && firstLine) {
           state.inFrontmatter = true;
+          stream.skipToEnd();
+          return 'meta';
         }
-        stream.skipToEnd();
-        return 'mam-frontmatter-delim';
-      }
 
-      // Frontmatter key: value pairs.
-      if (state.inFrontmatter && /^\w+:\s*/.test(line)) {
-        stream.skipToEnd();
-        return 'mam-frontmatter';
-      }
-
-      // Toggle code fences.
-      if (/^\s*```/.test(line)) {
-        state.inCodeBlock = !state.inCodeBlock;
-        stream.skipToEnd();
-        return 'mam-code-fence';
-      }
-
-      if (state.inCodeBlock) {
-        stream.skipToEnd();
-        return 'mam-code';
-      }
-
-      // Headings.
-      if (/^\s{0,3}#{1,6}\s+/.test(line)) {
-        stream.skipToEnd();
-        return 'mam-heading';
-      }
-
-      // HTML comments.
-      if (/^\s*<!--/.test(line)) {
-        stream.skipToEnd();
-        return 'mam-comment';
-      }
-
-      // Keywords (section names, booleans) and operators.
-      const match = line.match(/->|=>|\||\b(Purpose|Inputs|Outputs|Capabilities|Rules|Workflow|Dependencies|Permissions|Tests|Examples|References|required|optional|yes|no|true|false)\b/);
-      if (match && match.index !== undefined) {
-        stream.pos = match.index;
-        stream.match(/->|=>|\|/);
-        if (stream.pos === match.index) {
-          stream.match(/\b(Purpose|Inputs|Outputs|Capabilities|Rules|Workflow|Dependencies|Permissions|Tests|Examples|References|required|optional|yes|no|true|false)\b/);
+        if (/^\s*```/.test(line)) {
+          state.inCodeBlock = true;
+          stream.skipToEnd();
+          return 'meta';
         }
-        return match[0] === '->' || match[0] === '=>' || match[0] === '|'
-          ? 'mam-operator'
-          : 'mam-keyword';
+
+        if (/^\s{0,3}#{1,6}\s+/.test(line)) {
+          stream.skipToEnd();
+          return 'header';
+        }
+
+        if (/^\s*<!--/.test(line)) {
+          stream.skipToEnd();
+          return 'comment';
+        }
       }
 
-      // Inline code spans.
-      if (/`/.test(line)) {
-        stream.skipToEnd();
-        return 'mam-code-inline';
+      const rest: string = stream.string.slice(stream.pos);
+      const match = MAM_TOKEN_RE.exec(rest);
+      if (match) {
+        if (match.index > 0) {
+          // Consume ordinary text before the next styled token.
+          stream.pos += match.index;
+          return null;
+        }
+        stream.pos += match[0].length;
+        if (match[1]) {
+          return 'string';
+        }
+        if (match[2]) {
+          return 'operator';
+        }
+        return 'keyword';
       }
 
       stream.skipToEnd();
@@ -94,31 +105,19 @@ function createMamStreamParser(): Record<string, any> {
   };
 }
 
-function registerCodeMirrorMode(): void {
-  const registry = (Mode as any).ensure('mam');
-  if (registry) {
+function registerCodeMirrorMode(languages: IEditorLanguageRegistry | null): void {
+  if (!languages || languages.findByName('mam')) {
     return;
   }
-  // Register a lightweight CodeMirror 5 mode for `text.html.markdown.mam`.
-  (Mode as any).addModeInfo({
+  // Register a legacy stream parser via JupyterLab 4's language registry.
+  languages.addLanguage({
     name: 'mam',
+    displayName: 'MAM',
     mime: MAM_MIME,
-    mode: 'mam',
-    ext: ['mam', 'mam.md']
+    extensions: ['mam', 'mam.md'],
+    filename: /\.mam(?:\.md)?$/i,
+    support: EditorLanguageRegistry.legacy(createMamStreamParser() as any)
   });
-  const CodeMirror = (Mode as any).getModeInfo
-    ? (window as any).CodeMirror
-    : (globalThis as any).CodeMirror;
-  if (CodeMirror && CodeMirror.defineMode) {
-    CodeMirror.defineMode('mam', () => {
-      const parser = createMamStreamParser();
-      return {
-        startState: parser.startState,
-        token: parser.token,
-        tokenType: (style: string) => style
-      };
-    });
-  }
 }
 
 function registerFileTypes(app: JupyterFrontEnd): void {
@@ -134,7 +133,7 @@ function registerFileTypes(app: JupyterFrontEnd): void {
   }
 }
 
-function registerMimeType(renderMime: IMimeTypeRegistry): void {
+function registerMimeType(renderMime: IRenderMimeRegistry): void {
   const factory = renderMime.getFactory('text/markdown');
   if (!factory) {
     return;
@@ -150,12 +149,13 @@ function registerMimeType(renderMime: IMimeTypeRegistry): void {
 const plugin: JupyterFrontEndPlugin<void> = {
   id: PLUGIN_ID,
   autoStart: true,
-  optional: [IMimeTypeRegistry, ISettingRegistry],
+  optional: [IEditorLanguageRegistry, IRenderMimeRegistry],
   activate: (
     app: JupyterFrontEnd,
-    renderMime: IMimeTypeRegistry | null
+    languages: IEditorLanguageRegistry | null,
+    renderMime: IRenderMimeRegistry | null
   ): void => {
-    registerCodeMirrorMode();
+    registerCodeMirrorMode(languages);
     registerFileTypes(app);
     if (renderMime) {
       registerMimeType(renderMime);

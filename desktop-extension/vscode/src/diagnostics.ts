@@ -145,12 +145,17 @@ export class MamDiagnostics {
       const lineLength = doc.lineAt(clampedLine).text.length;
 
       const endLine = d.endLine !== undefined ? Math.max(0, d.endLine - 1) : clampedLine;
-      const endCol = d.endColumn !== undefined ? Math.max(0, d.endColumn - 1) : Math.min(startCol + 1, Math.max(lineLength, 1));
+      const clampedEndLine = Math.max(clampedLine, Math.min(endLine, Math.max(0, doc.lineCount - 1)));
+      const endLineLength = doc.lineAt(clampedEndLine).text.length;
+
+      let endCol = d.endColumn !== undefined ? Math.max(0, d.endColumn - 1) : Math.min(startCol + 1, Math.max(lineLength, 1));
+      endCol = Math.min(endCol, endLineLength);
+      endCol = Math.max(endCol, clampedEndLine === clampedLine ? Math.min(startCol, lineLength) : 0);
 
       const range = new vscode.Range(
         clampedLine,
-        Math.min(startCol, Math.max(lineLength, 0)),
-        Math.min(endLine, Math.max(0, doc.lineCount - 1)),
+        Math.min(startCol, lineLength),
+        clampedEndLine,
         endCol,
       );
 
@@ -175,8 +180,11 @@ export class MamDiagnostics {
   private fallbackChecks(doc: vscode.TextDocument): vscode.Diagnostic[] {
     const diagnostics: vscode.Diagnostic[] = [];
     const text = doc.getText();
+    const lines = text.split(/\r?\n/);
+    const hasFrontmatter =
+      /^\s*---\s*$/.test(lines[0] ?? '') && lines.slice(1).some((line) => /^\s*---\s*$/.test(line));
 
-    if (!/^\s*---\s*$/m.test(text)) {
+    if (!hasFrontmatter) {
       diagnostics.push(this.warningAtTop('MAM module missing frontmatter (---)'));
     }
 

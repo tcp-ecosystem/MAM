@@ -32,7 +32,7 @@
    <extension point="org.eclipse.core.resources.natures">
       <nature
             id="com.mam.ide.eclipse.nature"
-            builder="com.mam.ide.eclipse.builder"/>
+            name="MAM Project Nature"/>
    </extension>
 
    <extension point="org.eclipse.core.resources.markers">

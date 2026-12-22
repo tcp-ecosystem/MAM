@@ -26,11 +26,13 @@
   },
   "devDependencies": {
     "@jupyterlab/builder": "^4.0.0",
+    "rimraf": "^5.0.0",
     "typescript": "^5.3.0"
   },
   "scripts": {
-    "build": "jlpm build",
+    "build": "jlpm build:lib && jlpm build:labextension",
     "build:all": "jlpm build",
+    "build:lib": "tsc",
     "build:labextension": "jupyter labextension build .",
     "clean": "rimraf lib mam_jupyterlab/labextension tsconfig.tsbuildinfo",
     "watch": "jupyter labextension watch ."

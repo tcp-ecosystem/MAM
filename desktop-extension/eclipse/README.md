@@ -1,79 +1,112 @@
 # MAM Language Support — Eclipse
 
-Eclipse plugin scaffold providing an editor, syntax coloring, content types,
-and a validation builder for MAM modules (`*.mam` and `*.mam.md`).
+Eclipse plugin scaffold (`com.mam.ide.eclipse`) for MAM (Machine Agent
+Modules) files (`*.mam` and `*.mam.md`). It registers a MAM content type, a
+custom text editor with partition-based syntax coloring, and a project
+builder/nature that runs `mam validate` and creates problem markers.
 
-The partition rules mirror the canonical TextMate grammar at
-`../vscode/syntaxes/mam.tmLanguage.json` (YAML front matter, `##` headings,
-mermaid/fenced code blocks, inline code, comments).
+The canonical grammar lives at
+[`../vscode/syntaxes/mam.tmLanguage.json`](../vscode/syntaxes/mam.tmLanguage.json)
+with root scope `text.html.markdown.mam`. The Eclipse plugin does not consume
+the TextMate grammar; it implements a lighter native Eclipse editor.
 
-## Prerequisites
+## Features
 
-- JDK 17
-- Eclipse IDE for Eclipse Committers / RCP and RAP Developers (includes PDE):
-  https://www.eclipse.org/downloads/packages/
-- Apache Maven 3.8+ (for headless Tycho builds): https://maven.apache.org/
+- **Content type** `com.mam.ide.eclipse.contentType` ("MAM Module", base type
+  `org.eclipse.core.runtime.text`, file extensions `mam,mam.md`, priority high).
+- **Editor** `com.mam.ide.eclipse.editor` ("MAM Editor", default for the MAM
+  content type) with a `FastPartitioner` and `PresentationReconciler`.
+- **Partition-based coloring** in `MamPartitionScanner` using multi-line rules
+  that span lines:
+  - YAML frontmatter between `---` ... `---` fences (grey)
+  - fenced code between triple-backtick fences (purple)
+  - HTML block comments `<!--` ... `-->` (grey)
+  - default text (black)
+- **Heading coloring**: the default scanner applies a `#`-to-end-of-line rule
+  using `MamColorManager.HEADING` (blue) for hash-prefixed heading text.
+- **Builder/nature**:
+  - Builder `com.mam.ide.eclipse.builder` (`hasNature="true"`) runs
+    `MamBuilder` on full, incremental, and auto builds.
+  - Nature `com.mam.ide.eclipse.nature` is registered as
+    **MAM Project Nature**.
+  - The builder scans `.mam` files and `.mam.md` files
+    (case-insensitive extension/name check), runs
+    `mam validate <path>` via `ProcessBuilder` with combined stdout/stderr
+    (`redirectErrorStream(true)`), and reads the combined stream safely.
+  - On a non-zero exit it creates a `com.mam.ide.eclipse.marker` problem marker
+    (error severity, line 1) with the trimmed output, or
+    `mam validate failed with exit code <n>` when the output is blank.
+  - On interruption it restores the interrupt flag and reports
+    `mam validate was interrupted`; if the CLI cannot start it reports
+    `mam validate could not run: ...`.
+- **Marker** `com.mam.ide.eclipse.marker` ("MAM Validation Problem",
+  extending `org.eclipse.core.resources.problemmarker`).
 
-## Project layout
+### Current limitations
 
-| Path | Purpose |
-| --- | --- |
-| `pom.xml` | Tycho build (target platform, eclipse-plugin packaging) |
-| `META-INF/MANIFEST.MF` | OSGi bundle manifest (`com.mam.ide.eclipse`) |
-| `plugin.xml` | Extension points: content types, editor, builder, markers |
-| `src/com/mam/ide/eclipse/MamEditor.java` | `TextEditor` + `MamSourceViewerConfiguration` |
-| `src/com/mam/ide/eclipse/MamColorManager.java` | SWT color provider |
-| `src/com/mam/ide/eclipse/MamPartitionScanner.java` | Partitions: front matter, code, comments |
-| `src/com/mam/ide/eclipse/MamBuilder.java` | `IncrementalProjectBuilder` running `mam validate` |
+- The partition scanner recognizes `---` frontmatter, triple-backtick code
+  fences, and `<!-- ... -->` block comments; the default scanner adds a
+  `#`-prefixed heading rule. It does not implement the full TextMate grammar
+  (no dedicated mermaid, table, list, or inline-code tokens).
+- The plugin contributes the builder and nature definitions; it does not ship
+  a project wizard or automatically attach the MAM nature to existing
+  projects.
+- The builder has no configurable CLI path; `mam` must be on `PATH`.
 
-## Run / debug with PDE
+## Requirements
 
-1. *File | Import | Plug-in Development | Existing Projects into Workspace*,
-   select this directory.
-2. The bundle appears as `com.mam.ide.eclipse`. Open the manifest editor:
-   - *Overview* tab → *Launch an Eclipse application* → `MAM Eclipse Application`
-   - *Overview* tab → *Launch an Eclipse application in Debug mode* for
-     debugging (breakpoints under `src/com/mam/ide/eclipse/`).
-3. In the runtime workbench, create `demo.mam` — the MAM editor opens with
-   partition-aware syntax coloring. Add the MAM nature/builder to the project
-   to run `mam validate` and see problem markers.
+- JDK 17 (bundle execution environment JavaSE-17)
+- Eclipse IDE for Eclipse Committers / RCP and RAP Developers (includes PDE)
+- Apache Maven 3.8+ for Tycho builds (`tycho.version` 4.0.7, p2 repository
+  `https://download.eclipse.org/releases/2024-06/`)
+- MAM CLI (`mam`) on `PATH` for builder validation
 
-## Build with Tycho (headless)
+## Setup and run
+
+### Import and launch with PDE
+
+1. *File | Import | Plug-in Development | Existing Projects into Workspace*
+   and select this directory.
+2. The bundle appears as `com.mam.ide.eclipse`. Open the manifest editor.
+3. Launch an Eclipse application from the *Overview* tab (or launch in debug
+   mode) to test the runtime workbench.
+4. In the runtime workbench, open a `demo.mam` file — the MAM editor opens with
+   partition-aware coloring.
+5. To run validation, attach the MAM builder/nature to a project (for example
+   through the project's `.project` natures/builders or the Eclipse resource
+   API). Builds create problem markers for failing files.
+
+### Build with Tycho (headless)
+
+From this directory:
 
 ```bash
 mvn clean verify
 ```
 
-The target platform is resolved from the p2 repository declared in `pom.xml`
-(`https://download.eclipse.org/releases/2024-06/`). Build output is written to
-`target/`.
+The build produces an `eclipse-plugin` artifact under `target/`. The `pom.xml`
+is currently a single-plugin build; promote it to a Tycho aggregator with
+feature and repository modules if you need an update site.
 
-## Multi-module / repository layout
+## Files
 
-For a larger product workspace, promote this directory to a Tycho aggregator:
+| Path | Purpose |
+|------|---------|
+| `pom.xml` | Tycho 4.0.7 build (`com.mam.ide.eclipse`, version `2.0.0-SNAPSHOT`, `eclipse-plugin` packaging) |
+| `META-INF/MANIFEST.MF` | OSGi bundle `com.mam.ide.eclipse`, version `2.0.0`, JavaSE-17 |
+| `plugin.xml` | Content type, editor, builder, nature, and marker extension points |
+| `src/com/mam/ide/eclipse/MamEditor.java` | `TextEditor` plus partition-aware `SourceViewerConfiguration` and heading rule |
+| `src/com/mam/ide/eclipse/MamPartitionScanner.java` | Multi-line frontmatter, code, and HTML-comment partition rules |
+| `src/com/mam/ide/eclipse/MamColorManager.java` | SWT color provider/token factory |
+| `src/com/mam/ide/eclipse/MamBuilder.java` | `IncrementalProjectBuilder` running `mam validate` with combined output |
 
-```xml
-<packaging>pom</packaging>
-<modules>
-  <module>com.mam.ide.eclipse</module>
-  <module>com.mam.ide.eclipse.feature</module>
-  <module>com.mam.ide.eclipse.repository</module>
-</modules>
-```
+## Language support
 
-where `com.mam.ide.eclipse` is the `eclipse-plugin` module, the feature module
-uses `eclipse-feature` packaging, and the repository module uses
-`eclipse-repository` packaging.
-
-## Extension points (plugin.xml)
-
-- `org.eclipse.core.contenttype.contentTypes` — `com.mam.ide.eclipse.contentType`
-  for `mam,mam.md` (base type text)
-- `org.eclipse.ui.editors` — MAM editor bound to the content type via
-  `contentTypeBinding` (covers both `*.mam` and `*.mam.md`)
-- `org.eclipse.core.resources.builders` + `org.eclipse.core.resources.natures` —
-  `MamBuilder`
-- `org.eclipse.core.resources.markers` — `com.mam.ide.eclipse.marker` problem marker
+- File extensions: `.mam`, `.mam.md`
+- Content type: `com.mam.ide.eclipse.contentType`
+- Highlighting: native Eclipse partitions/colors (frontmatter, code blocks,
+  block comments, `#` heading rule; subset of the MAM syntax)
+- Canonical TextMate scope for comparison: `text.html.markdown.mam`
 
 ## References
 
@@ -81,6 +114,4 @@ uses `eclipse-feature` packaging, and the repository module uses
 - https://www.eclipse.org/tycho/
 - https://wiki.eclipse.org/Tycho
 - https://download.eclipse.org/releases/2024-06/
-- https://www.vogella.com/tutorials/EclipsePDE/article.html
-- https://www.vogella.com/tutorials/EclipseTycho/article.html
 - https://www.eclipse.org/articles/Article-Text-Editors/Article-Text-Editors.html

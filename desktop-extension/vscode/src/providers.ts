@@ -12,6 +12,62 @@
 
 import * as vscode from 'vscode';
 
+/**
+ * Scan fenced code blocks (` ``` ` and `~~~`, three or more markers).
+ * Returns the fence pairs plus a per-line flag that is true for fence
+ * delimiters and their content. Used by folding, outline and hover so that
+ * `#` comments inside Python/YAML/Mermaid code are never mistaken for MAM
+ * headings.
+ */
+interface CodeFence {
+  start: number;
+  end: number;
+}
+
+function scanCodeFences(lines: string[]): { fences: CodeFence[]; inFence: boolean[] } {
+  const inFence: boolean[] = new Array(lines.length).fill(false);
+  const fences: CodeFence[] = [];
+  let openLine = -1;
+  let fenceChar = '';
+  let fenceLen = 0;
+
+  for (let i = 0; i < lines.length; i++) {
+    const match = /^\s*(`{3,}|~{3,})(.*)$/.exec(lines[i]!);
+    const marker = match ? match[1]! : '';
+    const rest = match ? match[2]! : '';
+
+    if (openLine === -1) {
+      if (marker) {
+        openLine = i;
+        fenceChar = marker[0]!;
+        fenceLen = marker.length;
+        inFence[i] = true;
+      }
+      continue;
+    }
+
+    inFence[i] = true;
+    if (
+      marker &&
+      marker[0] === fenceChar &&
+      marker.length >= fenceLen &&
+      /^\s*$/.test(rest)
+    ) {
+      fences.push({ start: openLine, end: i });
+      openLine = -1;
+      fenceChar = '';
+      fenceLen = 0;
+    }
+  }
+
+  // An unclosed fence still folds to the end of the document.
+  if (openLine !== -1 && openLine < lines.length - 1) {
+    fences.push({ start: openLine, end: lines.length - 1 });
+  }
+
+  return { fences, inFence };
+}
+
 // ---------------------------------------------------------------------------
 // Formatting
 // ---------------------------------------------------------------------------
@@ -23,35 +79,38 @@ export class MamFormattingProvider implements vscode.DocumentFormattingEditProvi
     _token: vscode.CancellationToken,
   ): vscode.TextEdit[] {
     const edits: vscode.TextEdit[] = [];
+    const raw = document.getText();
+    const lines: string[] = [];
+    for (let i = 0; i < document.lineCount; i++) lines.push(document.lineAt(i).text);
 
-    // 1. Trim trailing whitespace on every line.
-    for (let i = 0; i < document.lineCount; i++) {
-      const line = document.lineAt(i);
-      const match = /[ \t]+$/.exec(line.text);
-      if (match) {
-        edits.push(
-          vscode.TextEdit.replace(
-            new vscode.Range(line.lineNumber, match.index, line.lineNumber, line.text.length),
-            '',
-          ),
-        );
+    // Normalize only the frontmatter delimiters (opening/closing `---` of the
+    // YAML block at the top of the file) to column 0. Other `---` lines in the
+    // body (Markdown thematic breaks, YAML document separators) stay untouched.
+    const delimiterLines = new Set<number>();
+    if (/^\s*---\s*$/.test(lines[0] ?? '')) {
+      if (/^\s+---\s*$/.test(lines[0]!)) delimiterLines.add(0);
+      for (let i = 1; i < lines.length; i++) {
+        if (/^\s*---\s*$/.test(lines[i]!)) {
+          if (/^\s+---\s*$/.test(lines[i]!)) delimiterLines.add(i);
+          break;
+        }
       }
     }
 
-    // 2. Normalize frontmatter delimiters to column 0.
-    const raw = document.getText();
-    const lines = raw.split('\n');
-    const fixDelimiter = (text: string): string | null => {
-      const m = /^\s+(---)\s*$/.exec(text);
-      return m ? '---' : null;
-    };
-    for (let i = 0; i < Math.min(lines.length, 200); i++) {
-      const fixed = fixDelimiter(lines[i]!);
-      if (fixed !== null) {
+    for (let i = 0; i < lines.length; i++) {
+      const text = lines[i]!;
+      if (delimiterLines.has(i)) {
+        // One replacement for the whole line (no overlapping whitespace edit).
+        edits.push(vscode.TextEdit.replace(new vscode.Range(i, 0, i, text.length), '---'));
+        continue;
+      }
+      // Trim trailing whitespace on every other line.
+      const match = /[ \t]+$/.exec(text);
+      if (match) {
         edits.push(
           vscode.TextEdit.replace(
-            new vscode.Range(i, 0, i, lines[i]!.length),
-            fixed,
+            new vscode.Range(i, match.index, i, text.length),
+            '',
           ),
         );
       }
@@ -88,6 +147,7 @@ export class MamFoldingProvider implements vscode.FoldingRangeProvider {
   ): vscode.FoldingRange[] {
     const ranges: vscode.FoldingRange[] = [];
     const lines = document.getText().split('\n');
+    const { fences, inFence } = scanCodeFences(lines);
 
     // Frontmatter block (--- ... ---).
     if (/^\s*---\s*$/.test(lines[0] ?? '')) {
@@ -100,8 +160,10 @@ export class MamFoldingProvider implements vscode.FoldingRangeProvider {
     }
 
     // Heading sections (fold each heading down to the next same-or-higher level).
+    // Headings inside fenced code blocks are ignored.
     const headings: Array<{ level: number; line: number }> = [];
     for (let i = 0; i < lines.length; i++) {
+      if (inFence[i]) continue;
       const m = /^(#{1,6})\s+/.exec(lines[i]!);
       if (m) headings.push({ level: m[1].length, line: i });
     }
@@ -117,18 +179,10 @@ export class MamFoldingProvider implements vscode.FoldingRangeProvider {
       if (end > heading.line) ranges.push(new vscode.FoldingRange(heading.line, end));
     }
 
-    // Fenced code blocks.
-    let inFence = false;
-    let fenceStart = 0;
-    for (let i = 0; i < lines.length; i++) {
-      if (/^\s*```/.test(lines[i]!)) {
-        if (!inFence) {
-          inFence = true;
-          fenceStart = i;
-        } else {
-          if (i > fenceStart) ranges.push(new vscode.FoldingRange(fenceStart, i));
-          inFence = false;
-        }
+    // Fenced code blocks (``` and ~~~ fences).
+    for (const fence of fences) {
+      if (fence.end > fence.start) {
+        ranges.push(new vscode.FoldingRange(fence.start, fence.end));
       }
     }
 
@@ -149,8 +203,13 @@ export class MamDocumentSymbolProvider implements vscode.DocumentSymbolProvider 
     const stackLevels: number[] = [];
     const stackSymbols: vscode.DocumentSymbol[] = [];
 
+    const lines: string[] = [];
+    for (let i = 0; i < document.lineCount; i++) lines.push(document.lineAt(i).text);
+    const { inFence } = scanCodeFences(lines);
+
     for (let i = 0; i < document.lineCount; i++) {
-      const text = document.lineAt(i).text;
+      if (inFence[i]) continue;
+      const text = lines[i]!;
       const match = /^(#{1,6})\s+(.*)$/.exec(text);
       if (!match) continue;
 
@@ -202,7 +261,12 @@ export class MamHoverProvider implements vscode.HoverProvider {
     const line = document.lineAt(position.line);
 
     // Hover over a heading: show the section name + its first paragraph.
-    const headingMatch = /^(#{1,6})\s+(.*)$/.exec(line.text);
+    // Headings inside fenced code blocks (e.g. Python `#` comments) are not
+    // MAM headings and get no hover.
+    const lines: string[] = [];
+    for (let i = 0; i < document.lineCount; i++) lines.push(document.lineAt(i).text);
+    const { inFence } = scanCodeFences(lines);
+    const headingMatch = inFence[position.line] ? null : /^(#{1,6})\s+(.*)$/.exec(line.text);
     if (headingMatch && position.character >= headingMatch[1].length) {
       const level = headingMatch[1].length;
       const name = headingMatch[2]!.trim();

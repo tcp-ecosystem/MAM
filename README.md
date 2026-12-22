@@ -542,7 +542,7 @@ what you know.
 ## Editor Support
 
 First-class `.mam` language support — syntax highlighting, snippets,
-diagnostics, commands — v2.0.1:
+diagnostics, commands:
 
 Fenced blocks highlight like a normal Markdown file: `yaml`, `python`,
 `mermaid`, `json`, `bash`, `powershell`, `typescript`, `sql`, `html`, `diff`

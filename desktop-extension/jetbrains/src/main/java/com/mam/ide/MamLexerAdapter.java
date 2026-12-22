@@ -1,11 +1,11 @@
 package com.mam.ide;
 
-import com.intellij.lexer.Lexer;
+import com.intellij.lexer.LexerBase;
 import com.intellij.psi.tree.IElementType;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-public final class MamLexerAdapter implements Lexer {
+public final class MamLexerAdapter extends LexerBase {
 
   public static final IElementType FRONTMATTER = new IElementType("MAM_FRONTMATTER", MamLanguage.INSTANCE);
   public static final IElementType HEADING = new IElementType("MAM_HEADING", MamLanguage.INSTANCE);
@@ -13,7 +13,7 @@ public final class MamLexerAdapter implements Lexer {
   public static final IElementType COMMENT = new IElementType("MAM_COMMENT", MamLanguage.INSTANCE);
   public static final IElementType TEXT = new IElementType("MAM_TEXT", MamLanguage.INSTANCE);
 
-  private CharSequence myBuffer;
+  private CharSequence myBuffer = "";
   private int myEndOffset;
   private int myTokenStart;
   private int myTokenEnd;
@@ -61,13 +61,18 @@ public final class MamLexerAdapter implements Lexer {
   }
 
   @Override
-  public int getCurrentPosition() {
-    return myTokenEnd;
+  public int getState() {
+    return 0;
   }
 
   @Override
-  public int getState() {
-    return 0;
+  public @NotNull CharSequence getBufferSequence() {
+    return myBuffer;
+  }
+
+  @Override
+  public int getBufferEnd() {
+    return myEndOffset;
   }
 
   private static IElementType classify(String line) {

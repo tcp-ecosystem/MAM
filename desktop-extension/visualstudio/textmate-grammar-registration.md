@@ -11,7 +11,7 @@ names to grammar folders. Extension authors write this registry through a
 
 ```pkgdef
 [$RootKey$\TextMate\Repositories]
-"MAM"="$PackageFolder$\Grammars"
+"MAM"="$PackageFolder$\syntaxes"
 ```
 
 `$PackageFolder$` resolves to the folder where the VSIX is unpacked on disk:
@@ -21,9 +21,10 @@ names to grammar folders. Extension authors write this registry through a
 ```
 
 All `*.tmLanguage`, `*.tmLanguage.json`, `*.plist`, and `*.json` grammar files
-in that `Grammars` folder are loaded. The MAM grammar file
+in that `syntaxes` folder are loaded. The MAM grammar file
 `syntaxes/mam.tmLanguage.json` declares `"scopeName": "text.html.markdown.mam"`, which
-becomes the language's registered scope.
+becomes the language's registered scope. The repository ships this registration
+in `languages.pkgdef`.
 
 ## 2. File association
 
@@ -69,9 +70,11 @@ it is only recommended for quick local testing.
 
 | What | Where it lives |
 | --- | --- |
-| Grammar repository registration | `[$RootKey$\TextMate\Repositories]` in a `.pkgdef` inside the VSIX |
-| Grammar files on disk | `%LocalAppData%\Microsoft\VisualStudio\<version>\Extensions\<guid>\Grammars\` |
+| What | Where it lives |
+| --- | --- |
+| Grammar repository registration | `[$RootKey$\TextMate\Repositories]` in `languages.pkgdef` inside the VSIX |
+| Grammar files on disk | `%LocalAppData%\Microsoft\VisualStudio\<version>\Extensions\<guid>\syntaxes\` |
 | File extension → icon | `[$RootKey$\ShellFileAssociations\.mam]` and `.mam.md` |
 | Scope name | `text.html.markdown.mam` (declared in `syntaxes/mam.tmLanguage.json`) |
-| Language configuration mapping | `[$RootKey$\TextMate\LanguageConfiguration\GrammarMapping]` |
+| Language configuration mapping | `[$RootKey$\TextMate\LanguageConfiguration\GrammarMapping]` in `languages.pkgdef` (`mam-language-configuration.json`) |
 | Manual grammar location | `...\TextMate\Starterkit\Grammars\` under the VS install dir |

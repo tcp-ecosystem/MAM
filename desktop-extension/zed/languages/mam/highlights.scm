@@ -47,7 +47,7 @@
   (code_fence_ticks) @punctuation)
 (code_fence
   (language_tag) @tag)
-(code_fence_content) @comment ; raw/code body — rendered monospace
+(code_fence_content) @string ; raw/code body — rendered monospace
 
 ; Inline code spans (single backticks).
 (code_inline) @string

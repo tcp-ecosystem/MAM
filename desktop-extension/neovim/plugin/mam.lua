@@ -9,8 +9,7 @@
 --     file via vim.fn.system and prints the result (errors to the message
 --     area / quickfix).
 --
--- Requires: the `mam` CLI on PATH. Install with `pnpm install && pnpm build`
--- in the repo root; the built binary is `packages/cli/bin/mam` (or `mam`).
+-- Requires: the `mam` CLI on PATH (see the repository README for building it).
 
 local M = {}
 
@@ -22,23 +21,23 @@ local MAM_FILETYPES = { 'mam' }
 function M.setup_buffer(bufnr)
   bufnr = bufnr or 0
 
-  local buf = vim.api.nvim_buf_set_option
+  local bo = vim.bo[bufnr]
 
   -- MAM is markdown with HTML comments, mirror the VSCode language-config.
-  buf(bufnr, 'commentstring', '<!-- %s -->')
+  bo.commentstring = '<!-- %s -->'
 
   -- Markdown-flavoured indentation defaults.
-  buf(bufnr, 'shiftwidth', 2)
-  buf(bufnr, 'tabstop', 2)
-  buf(bufnr, 'softtabstop', 2)
-  buf(bufnr, 'expandtab', true)
-  buf(bufnr, 'autoindent', true)
+  bo.shiftwidth = 2
+  bo.tabstop = 2
+  bo.softtabstop = 2
+  bo.expandtab = true
+  bo.autoindent = true
 
   -- Fold the YAML front matter region delimited by `---` fence lines.
   -- A small side effect: `---` at the very start of a MAM file (the module
   -- separator, not a horizontal rule) is the only thing we treat specially.
-  buf(bufnr, 'foldmethod', 'expr')
-  buf(bufnr, 'foldexpr', 'MamFold(v:lnum)')
+  bo.foldmethod = 'expr'
+  bo.foldexpr = 'v:lua.MamFold(v:lnum)'
 end
 
 -- ---------------------------------------------------------------------------
@@ -48,8 +47,9 @@ end
 -- Strategy: count how many `---` fences occur at or before `lnum`.
 --   odd count  -> the line is a fence or sits inside the front matter block
 --   even count -> the line is a fence or sits after the front matter block
--- This mirrors the folding markers in the VSCode language-config.json
--- ("start": "^---\\s*$", "end": "^---\\s*$").
+-- This mirrors the MAM front matter delimiters. (The VS Code language
+-- configuration uses comment-based region markers for explicit user folds;
+-- this fold expression only folds the leading front matter block.)
 -- ---------------------------------------------------------------------------
 function M.fold(lnum)
   local count = 0
@@ -76,13 +76,18 @@ function M.fold(lnum)
   return '0'
 end
 
+-- `foldexpr` is evaluated in Vimscript, so expose the Lua fold function under
+-- a stable global name and call it via `v:lua`.
+_G.MamFold = M.fold
+
 -- ---------------------------------------------------------------------------
 -- :MamValidate - run `mam validate <file>` on the current buffer.
 -- ---------------------------------------------------------------------------
 function M.validate()
   local filename = vim.fn.expand('%:p')
   if filename == '' then
-    vim.api.nvim_err_writeln('MamValidate: buffer has no file name (unsaved file)')
+    vim.notify('MamValidate: buffer has no file name (unsaved file)',
+      vim.log.levels.ERROR)
     return false
   end
 
@@ -116,7 +121,11 @@ function M.validate()
     end
   else
     local preview = (out:gsub('[\r\n]+', ' | ')):sub(1, 200)
-    vim.api.nvim_err_writeln('mam validate failed (see :copen): ' .. preview)
+    if preview == '' then
+      preview = 'exit code ' .. tostring(vim.v.shell_error)
+    end
+    vim.notify('mam validate failed (see :copen): ' .. preview,
+      vim.log.levels.ERROR)
     if vim.fn.exists(':copen') == 2 then
       vim.cmd('copen')
     end

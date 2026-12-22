@@ -4,7 +4,7 @@
 
 ;; Author: MAM Desktop Extensions <tcp-ecosystem>
 ;; URL: https://github.com/tcp-ecosystems/MAM
-;; version: 2.0.0
+;; Version: 2.0.0
 ;; Package-Requires: ((emacs "26.1"))
 ;; Keywords: languages, markdown, convenience
 
@@ -58,37 +58,54 @@
 (defun mam--line-in-frontmatter-p (pos)
   "Return non-nil if POS lies inside the leading `---' front matter block.
 The front matter is the region between the first two `---' fence lines
-of the buffer."
-  (save-excursion
-    (save-restriction
-      (widen)
-      (goto-char (point-min))
-      (when (re-search-forward "^---[ \t]*$" pos t)
-        (let ((open-end (match-end 0)))
+of the buffer.  The opening fence must be on the first line of the buffer."
+  (save-match-data
+    (save-excursion
+      (save-restriction
+        (widen)
+        (goto-char (point-min))
+        (when (and (looking-at "^---[ \t]*$")
+                   (< (match-end 0) pos))
+          (goto-char (match-end 0))
           ;; If a second fence exists before POS we are past the block.
           (not (re-search-forward "^---[ \t]*$" pos t)))))))
 
+(defun mam--line-in-fenced-p (pos)
+  "Return non-nil if POS lies inside a fenced code or mermaid block.
+Fences are lines starting with three backticks or three tildes."
+  (save-match-data
+    (save-excursion
+      (save-restriction
+        (widen)
+        (goto-char (point-min))
+        (let ((in-fence nil))
+          (while (re-search-forward "^[ \t]*\\(```\\|~~~\\)" pos t)
+            (setq in-fence (not in-fence)))
+          in-fence)))))
+
 (defun mam--line-in-mermaid-p (pos)
   "Return non-nil if POS lies inside a ```mermaid ... ``` block."
-  (save-excursion
-    (save-restriction
-      (widen)
-      (goto-char (point-min))
-      (let ((in-mermaid nil))
-        ;; Track the *last* fence before POS; a mermaid opener means we are
-        ;; inside, a plain ```` ``` ```` close fence means we are outside.
-        (while (re-search-forward "^```\\([[:alnum:]]*\\)[ \t]*$" pos t)
-          (setq in-mermaid (string= (match-string 1) "mermaid")))
-        in-mermaid))))
+  (save-match-data
+    (save-excursion
+      (save-restriction
+        (widen)
+        (goto-char (point-min))
+        (let ((in-mermaid nil))
+          ;; Track the *last* fence before POS; a mermaid opener means we are
+          ;; inside, a plain ```` ``` ```` close fence means we are outside.
+          (while (re-search-forward "^```\\([^ \t]*\\)[ \t]*$" pos t)
+            (setq in-mermaid
+                  (string= (downcase (match-string 1)) "mermaid")))
+          in-mermaid)))))
 
 ;; ---------------------------------------------------------------------------
 ;; Font-lock matcher functions.
 ;;
 ;; Each function is invoked by font-lock with LIMIT (the end of the region
 ;; being highlighted); it must return non-nil and set the match data on
-;; success, or return nil.  The functions that span multiple lines let the
-;; enclosing keyword `override' the default face so nested constructs are
-;; consumed before later, narrower keywords see them.
+;; success, or return nil.  Block-consuming keywords come first, and the
+;; narrower heading/list/inline rules also skip front matter and fenced
+;; blocks so they cannot match inside code or mermaid blocks.
 ;; ---------------------------------------------------------------------------
 
 (defun mam--font-lock-fence-block (open-re close-re limit)
@@ -109,8 +126,23 @@ fence).  An unclosed block matches up to LIMIT."
   (mam--font-lock-fence-block "^```mermaid[ \t]*$" "^```[ \t]*$" limit))
 
 (defun mam--font-lock-code-block (limit)
-  "Match a complete fenced code block up to LIMIT."
-  (mam--font-lock-fence-block "^```[[:alnum:]]*[ \t]*$" "^```[ \t]*$" limit))
+  "Match a complete fenced code block up to LIMIT.
+Mermaid blocks are skipped here because they are highlighted by
+`mam--font-lock-mermaid-block'."
+  (let ((found nil))
+    (while (and (not found)
+                (re-search-forward "^```\\([^ \t]*\\)[ \t]*$" limit t))
+      (if (string= (downcase (match-string 1)) "mermaid")
+          ;; Consume the whole mermaid block so its closing fence is not
+          ;; mistaken for an empty generic code block opener.
+          (unless (re-search-forward "^```[ \t]*$" limit t)
+            (goto-char limit))
+        (let ((block-start (match-beginning 0)))
+          (if (re-search-forward "^```[ \t]*$" limit t)
+              (set-match-data (list block-start (match-end 0)))
+            (set-match-data (list block-start limit)))
+          (setq found t))))
+    found))
 
 (defun mam--font-lock-frontmatter-key (limit)
   "Match `key: value' lines, but only inside the front matter."
@@ -127,32 +159,66 @@ fence).  An unclosed block matches up to LIMIT."
   "Match MAM headings, skipping YAML front matter and code blocks."
   (let ((found nil))
     (while (and (not found)
-                (re-search-forward "^\\(#\\{1,6\\}\\)[ \t]*\\(.*\\)$"
+                (re-search-forward "^\\(#\\{1,6\\}\\)[ \t]+\\(.*\\)$"
                                    limit t))
-      (unless (mam--line-in-frontmatter-p (point))
+      (unless (or (mam--line-in-frontmatter-p (point))
+                  (mam--line-in-fenced-p (point)))
         (setq found t)))
     found))
 
 (defun mam--font-lock-list (limit)
-  "Match list markers, skipping YAML front matter."
+  "Match list markers, skipping YAML front matter and code blocks."
   (let ((found nil))
     (while (and (not found)
                 (re-search-forward "^\\([ \t]*\\)\\([-*+]\\|[0-9]+\\.\\)[ \t]+"
                                    limit t))
-      (unless (mam--line-in-frontmatter-p (point))
+      (unless (or (mam--line-in-frontmatter-p (point))
+                  (mam--line-in-fenced-p (point)))
         (setq found t)))
     found))
 
 (defun mam--font-lock-comment (limit)
-  "Match HTML comments `<!-- ... -->' up to LIMIT."
+  "Match HTML comments `<!-- ... -->' up to LIMIT, skipping fenced blocks."
   (let ((found nil))
-    (when (re-search-forward "<!--" limit t)
-      (let ((start (match-beginning 0)))
-        (if (re-search-forward "-->" limit t)
-            (set-match-data (list start (match-end 0)))
-          (set-match-data (list start limit)))
+    (while (and (not found) (re-search-forward "<!--" limit t))
+      (unless (mam--line-in-fenced-p (match-beginning 0))
+        (let ((start (match-beginning 0)))
+          (if (re-search-forward "-->" limit t)
+              (set-match-data (list start (match-end 0)))
+            (set-match-data (list start limit)))
+          (setq found t))))
+    found))
+
+(defun mam--search-inline (regexp limit)
+  "Search for inline REGEXP up to LIMIT, skipping front matter and fences.
+Returns non-nil with match data set when a match outside those regions is
+found."
+  (let ((found nil))
+    (while (and (not found) (re-search-forward regexp limit t))
+      (unless (or (mam--line-in-frontmatter-p (point))
+                  (mam--line-in-fenced-p (point)))
         (setq found t)))
     found))
+
+(defun mam--font-lock-bold (limit)
+  "Match **bold** text outside front matter and fenced blocks."
+  (mam--search-inline "\\*\\*\\([^*\n]+\\)\\*\\*" limit))
+
+(defun mam--font-lock-italic (limit)
+  "Match *italic* text outside front matter and fenced blocks."
+  (mam--search-inline "\\(?:^\\|[^*]\\)\\*\\([^*\n]+\\)\\*" limit))
+
+(defun mam--font-lock-code-inline (limit)
+  "Match `inline code` outside front matter and fenced blocks."
+  (mam--search-inline "\\(`\\)\\([^`\n]+\\)\\(`\\)" limit))
+
+(defun mam--font-lock-link (limit)
+  "Match [text](url) links outside front matter and fenced blocks."
+  (mam--search-inline "\\[\\([^]]+\\)\\](\\([^)]+\\))" limit))
+
+(defun mam--font-lock-operator (limit)
+  "Match flow operators outside front matter and fenced blocks."
+  (mam--search-inline "\\(-->\\)\\|\\(==>\\)\\|\\(->\\)\\|\\(=>\\)" limit))
 
 ;; Regexp for mermaid keywords, precomputed once.
 (defvar mam--mermaid-keyword-re
@@ -196,8 +262,9 @@ fence).  An unclosed block matches up to LIMIT."
 ;; ---------------------------------------------------------------------------
 ;; Font-lock keywords
 ;;
-;; Order matters: block-consuming keywords come first and use `override',
-;; so headings/lists/inline rules never fire inside code or mermaid blocks.
+;; Order matters: block-consuming keywords come first, and the predicate-based
+;; rules below skip front matter and fenced blocks.  The override flag keeps
+;; the block face from being replaced by syntax-table faces.
 ;; ---------------------------------------------------------------------------
 
 (defvar mam-font-lock-keywords
@@ -210,7 +277,7 @@ fence).  An unclosed block matches up to LIMIT."
      (0 'font-lock-string-face t))
    ;; Fence delimiters: re-highlight the ```` ``` ```` lines as PreProc even
    ;; though the enclosing block keyword already consumed them.
-   '("^```[[:alnum:]]*[ \t]*$" (0 'font-lock-preprocessor-face t))
+   '("^```[^ \t]*[ \t]*$" (0 'font-lock-preprocessor-face t))
    ;; Front matter: the `---' fences and the YAML key/value pairs between
    ;; them.
    '("^---[ \t]*$" (0 'font-lock-preprocessor-face))
@@ -228,18 +295,21 @@ fence).  An unclosed block matches up to LIMIT."
    '(mam--font-lock-list
      (2 'font-lock-keyword-face))
    ;; Inline formatting: bold, italic, inline code.
-   '("\\*\\*\\([^*\n]+\\)\\*\\*" (1 'bold))
-   '("\\*\\([^*\n]+\\)\\*" (0 'italic))
-   '("\\(`\\)\\([^`\n]+\\)\\(`\\)"
+   '(mam--font-lock-bold
+     (1 'bold))
+   '(mam--font-lock-italic
+     (1 'italic))
+   '(mam--font-lock-code-inline
      (1 'font-lock-delimiter-face)
-     (2 'font-lock-string-face))
+     (2 'font-lock-string-face)
+     (3 'font-lock-delimiter-face))
    ;; Markdown links: [text](url).
-   '("\\[\\([^]]+\\)\\](\\([^)]+\\))"
+   '(mam--font-lock-link
      (1 'underline)
      (2 'font-lock-string-face))
    ;; Flow operators (-> => --> etc.).  The canonical grammar highlights
    ;; these everywhere, so no block scoping is needed.
-   '("\\(-->\\)\\|\\(==>\\)\\|\\(->\\)\\|\\(=>\\)"
+   '(mam--font-lock-operator
      (0 'font-lock-builtin-face))
    ;; Mermaid keywords, scoped to mermaid blocks.
    '(mam--font-lock-mermaid-keyword

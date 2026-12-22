@@ -29,17 +29,17 @@
   "wordPattern": "(-?\\d*\\.\\d\\w*)|([^\\`\\~\\!\\@\\#\\%\\^\\&\\*\\(\\)\\=\\+\\{\\}\\\\\\|\\:\\;\\\"\\,\\.\\<\\>\\/\\?\\s]+)",
   "onEnterRules": [
     {
-      "beforeText": "^\\s*(?:[-*+]|\\d+\\.)\\s+\\S.*$",
-      "action": {
-        "indent": "none",
-        "appendText": " "
-      }
-    },
-    {
       "beforeText": "^\\s*[-*+]\\s+\\[[ xX]\\]\\s+\\S.*$",
       "action": {
         "indent": "none",
         "appendText": "- [ ] "
+      }
+    },
+    {
+      "beforeText": "^\\s*(?:[-*+]|\\d+\\.)\\s+\\S.*$",
+      "action": {
+        "indent": "none",
+        "appendText": " "
       }
     },
     {

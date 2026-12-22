@@ -1,23 +1,58 @@
 # MAM for Emacs
 
-A complete major mode for editing **MAM** (Machine Agent Modules) files in
-Emacs, covering `.mam` and `.mam.md` extensions.
+A standalone major mode, `mam-mode`, for editing MAM (Machine Agent Modules)
+files in Emacs. It covers `.mam` and `.mam.md` files and requires Emacs 26.1+.
 
-## What's included
+The mode derives from `text-mode`, so it works without `markdown-mode`. The
+canonical TextMate grammar lives at
+[`../vscode/syntaxes/mam.tmLanguage.json`](../vscode/syntaxes/mam.tmLanguage.json)
+with root scope `text.html.markdown.mam`; `mam-mode.el` provides a native
+Emacs equivalent.
 
-| File | Purpose |
+## Features
+
+- **Font-lock highlighting**:
+  - leading YAML frontmatter anchored to the first line of the buffer
+    (`^---` ... `^---`; fences as preprocessor face; keys as variable-name
+    face, values as string face)
+  - ATX headings `#` through `######` followed by whitespace (markers and
+    title faces); headings inside frontmatter or fenced blocks are skipped
+  - fenced code blocks (triple-backtick fences with optional language tag) as
+    string face, with fence lines as preprocessor face; unclosed blocks
+    highlight to the end of the region
+  - Mermaid blocks (`mermaid` fenced blocks) with a dedicated face and mermaid
+    keywords (`graph`, `flowchart`, `sequenceDiagram`, `classDiagram`,
+    `stateDiagram`, `erDiagram`, `gantt`, `journey`, `pie`); the generic
+    fence rule skips mermaid blocks so they are not double-matched
+  - HTML comments `<!-- ... -->` outside fenced blocks
+  - Unordered (`-`, `*`, `+`) and ordered (`1.`) list markers outside
+    frontmatter and fenced blocks
+  - Inline bold, italic, inline code (delimiter face for backticks, string
+    face for content), Markdown links, and flow operators
+    (`-->`, `==>`, `->`, `=>`) outside frontmatter and fenced blocks
+- **Editing defaults**: 2-space indentation without tabs, `fill-column` 80,
+  HTML comment settings (`<!--` / `-->`), a syntax table that treats `#` as
+  punctuation, `outline-regexp` for headings, and `imenu-generic-expression`
+  over headings.
+- **Validation command** `mam-validate` (bound to `C-c C-v` in `mam-mode-map`):
+  runs `mam validate <file>` via `shell-command` and displays the output in the
+  read-only `*mam-validate*` buffer (`special-mode`). Errors if the buffer is
+  not visiting a file. Requires the `mam` binary on `exec-path`/`PATH`.
+
+The mode does not currently add table or blockquote-specific font-lock rules,
+and it does not use `markdown-mode`.
+
+## Files
+
+| Path | Purpose |
 |------|---------|
-| `mam-mode.el` | Full major mode: `font-lock-defaults` with rules for YAML front matter (`---` ... `---`), headings, code fences, mermaid blocks, lists, tables, blockquotes, links and inline formatting; a tuned syntax table; an outline/imenu integration; and a `mam-validate` command |
-
-The highlighting rules mirror the canonical TextMate grammar in
-`../vscode/syntaxes/mam.tmLanguage.json`. Every token maps to a standard
-face (or a `defface` that inherits standard faces), so it follows your
-theme.
+| `mam-mode.el` | Major mode (`mam-mode`), font-lock keywords, faces, syntax table, `mam-validate`, keymap |
+| `README.md` | This file |
 
 ## Installation
 
-Add the folder to your `load-path` and register the mode on
-`auto-mode-alist`. Put this in your init file:
+Add this folder to `load-path` and register the mode for `.mam` and `.mam.md`
+files. In your init file:
 
 ```elisp
 (add-to-list 'load-path "~/path/to/MAM/desktop-extension/emacs")
@@ -40,27 +75,24 @@ Add the folder to your `load-path` and register the mode on
 ```elisp
 (straight-use-package
   '(mam-mode :type git :host github
-             :repo "tcp-ecosystem/MAM"
+             :repo "tcp-ecosystems/MAM"
              :files ("desktop-extension/emacs/*.el")))
 ```
 
 ## Usage
 
-- Open a `.mam` file — highlighting is automatic once `auto-mode-alist` is
-  set.
-- `M-x mam-validate` (or `C-c C-v`) runs `mam validate FILE` via
-  `shell-command` and shows the output in a `*mam-validate*` buffer. The
-  `mam` binary must be on your `PATH` (build with `pnpm install &&
-  pnpm build` from the repo root).
-- `M-x outline-minor-mode` lets you fold/navigate `##` sections (the
-  front matter block folds nicely with `outline-hide-body`).
+- Open a `.mam` or `.mam.md` file; highlighting starts automatically once
+  `auto-mode-alist` is configured.
+- Run `M-x mam-validate` or `C-c C-v` to validate the current file. The `mam`
+  CLI must be installed and on `PATH`; build it from the repository root with
+  `pnpm install && pnpm build` or install it in your environment.
+- Enable `M-x outline-minor-mode` (or use the `use-package` hook above) to
+  fold and navigate headings; `imenu` lists the headings in the current buffer.
 
-## Notes
+## Language support
 
-- The mode derives from `text-mode`, so it works even without
-  `markdown-mode` installed. If you prefer markdown-mode's extras, you can
-  bind `mam-mode` as a `markdown-mode`-derived hook — but this mode is
-  fully standalone.
-- Front matter is highlighted as YAML (keys in the variable-name face,
-  values in the string face) and is scoped strictly to the region between
-  the first two `---` fences.
+- File extensions: `.mam`, `.mam.md`
+- Major mode: `mam-mode` (derived from `text-mode`)
+- Highlighting: native Emacs font-lock (frontmatter, headings, code/mermaid
+  fences, lists, inline formatting, links, comments, flow operators)
+- Canonical TextMate scope for comparison: `text.html.markdown.mam`

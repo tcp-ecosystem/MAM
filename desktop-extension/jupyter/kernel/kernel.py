@@ -64,17 +64,33 @@ class MamKernel(Kernel):
         except subprocess.TimeoutExpired:
             return {
                 "ok": False,
+                "returncode": None,
                 "error": "mam run timed out after 120s",
                 "stdout": "",
                 "stderr": "",
-                "result": None,
+            }
+        except FileNotFoundError:
+            return {
+                "ok": False,
+                "returncode": 127,
+                "error": f"mam CLI not found or not executable: {self.cli}",
+                "stdout": "",
+                "stderr": "",
+            }
+        except OSError as exc:
+            return {
+                "ok": False,
+                "returncode": 1,
+                "error": f"failed to run mam CLI ({self.cli}): {exc}",
+                "stdout": "",
+                "stderr": "",
             }
         return {
             "ok": proc.returncode == 0,
             "returncode": proc.returncode,
+            "error": "",
             "stdout": proc.stdout or "",
             "stderr": proc.stderr or "",
-            "result": None,
         }
 
     def _parse_json(self, stdout: str):
@@ -145,6 +161,12 @@ class MamKernel(Kernel):
                         "stream",
                         {"name": "stderr", "text": out["stderr"]},
                     )
+                elif out.get("error") and not out["ok"]:
+                    self.send_response(
+                        self.iopub_socket,
+                        "stream",
+                        {"name": "stderr", "text": out["error"] + "\n"},
+                    )
 
             if out["ok"]:
                 return {
@@ -155,7 +177,12 @@ class MamKernel(Kernel):
                 }
 
             ename = "MamRunError"
-            evalue = (out["stderr"] or out["stdout"] or "mam run failed").strip()
+            evalue = (
+                out.get("error")
+                or out["stderr"]
+                or out["stdout"]
+                or "mam run failed"
+            ).strip()
             if not silent:
                 self.send_response(
                     self.iopub_socket,
@@ -187,12 +214,10 @@ def main() -> None:
 
     from ipykernel.kernelapp import IPKernelApp
 
-    class MamKernelApp(IPKernelApp):
-        name = "mam"
-        classes = [MamKernel]
-        kernel_class = MamKernel
-
-    app = MamKernelApp.instance(connection_file=args.connection_file)
+    app = IPKernelApp.instance(
+        kernel_class=MamKernel,
+        connection_file=args.connection_file,
+    )
     app.initialize([])
     app.start()
 

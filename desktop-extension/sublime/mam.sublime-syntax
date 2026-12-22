@@ -30,8 +30,8 @@ contexts:
     # Everything below runs at the top level of a MAM document.
     - include: frontmatter
     - include: heading
-    - include: code-fence
     - include: mermaid
+    - include: code-fence
     - include: table
     - include: list
     - include: comment
@@ -53,7 +53,7 @@ contexts:
   # (see the `while` + `match` combo below) so the embedded YAML context is
   # re-entered on every line until the end marker is hit.
   frontmatter:
-    - match: '^---\s*$'
+    - match: '\A---\s*$'
       scope: punctuation.definition.frontmatter.begin.mam
       # Everything until the matching `^---$` is embedded YAML.
       push: frontmatter-body
@@ -116,14 +116,14 @@ contexts:
   # scope and highlight the common node/edge vocabulary (graph/flowchart
   # keywords, arrows, and the section keywords) inside the diagram body.
   mermaid:
-    - match: '^```\s*(mermaid)\s*$'
+    - match: '^(```)\s*(mermaid)\s*$'
       captures:
-        1: entity.name.tag.code-block.mermaid.mam
-      scope: punctuation.definition.code-block.begin.mermaid.mam
+        1: punctuation.definition.markdown
+        2: fenced_code.block.language.markdown
       push:
-        - meta_scope: source.mermaid.embedded.mam
+        - meta_scope: markup.fenced_code.block.markdown
         - match: '^```\s*$'
-          scope: punctuation.definition.code-block.end.mermaid.mam
+          scope: punctuation.definition.markdown
           pop: true
         - match: \b(graph|flowchart|sequenceDiagram|classDiagram|stateDiagram-v2|erDiagram|gantt|pie|mindmap|timeline)\b
           scope: keyword.control.mermaid.mam

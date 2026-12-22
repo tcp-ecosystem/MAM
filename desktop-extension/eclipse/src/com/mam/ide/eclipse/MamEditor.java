@@ -10,6 +10,7 @@ import org.eclipse.jface.text.rules.DefaultDamagerRepairer;
 import org.eclipse.jface.text.rules.FastPartitioner;
 import org.eclipse.jface.text.rules.IToken;
 import org.eclipse.jface.text.rules.RuleBasedScanner;
+import org.eclipse.jface.text.rules.SingleLineRule;
 import org.eclipse.jface.text.source.ISourceViewer;
 import org.eclipse.jface.text.source.SourceViewerConfiguration;
 import org.eclipse.swt.graphics.RGB;
@@ -28,8 +29,8 @@ public class MamEditor extends TextEditor {
 
   @Override
   public void dispose() {
-    colorManager.dispose();
     super.dispose();
+    colorManager.dispose();
   }
 
   private static class MamDocumentProvider extends TextFileDocumentProvider {
@@ -96,6 +97,10 @@ public class MamEditor extends TextEditor {
 
   private static class MamDefaultScanner extends RuleBasedScanner {
     MamDefaultScanner(MamColorManager colorManager) {
+      IToken heading = colorManager.createToken(MamColorManager.HEADING);
+      setRules(new org.eclipse.jface.text.rules.IRule[] {
+          new SingleLineRule("#", null, heading),
+      });
       setDefaultReturnToken(colorManager.createToken(MamColorManager.DEFAULT));
     }
   }

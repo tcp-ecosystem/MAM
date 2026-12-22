@@ -48,9 +48,8 @@
 (list_item) @indent
 
 ; ---------------------------------------------------------------------------
-; Line comments
+; Block comments only
 ; ---------------------------------------------------------------------------
-; MAM has no line-comment syntax of its own; HTML comments are block-style.
-; Listed here explicitly so language tooling reports "block comments only",
-; which matches the VS Code language-configuration.json.
-(comment) @line_comment
+; MAM has no line-comment syntax; HTML comments (`<!-- ... -->`) are block-style.
+; This matches the VS Code language-configuration.json, which declares only a
+; blockComment pair.

@@ -1,56 +1,72 @@
 # MAM for Windsurf
 
-Language support for MAM (Machine Agent Modules) in
-[Windsurf](https://windsurf.com): syntax highlighting for `.mam` and `.mam.md`
-files, plus a `.windsurfrules` file that teaches Windsurf's Cascade AI assistant
-the MAM spec and CLI workflow.
+MAM (Machine Agent Modules) support for [Windsurf](https://windsurf.com): use
+the MAM VS Code extension for syntax highlighting and commands, plus the
+`.windsurfrules` file in this folder to teach Windsurf's Cascade assistant the
+MAM format and CLI workflow.
 
-Windsurf is a VS Code-compatible editor, so it runs standard VS Code
-extensions (`.vsix`) and supports the VS Code Marketplace. The MAM extension
-lives in `desktop-extension/vscode/`.
+Windsurf is a VS Code-compatible editor, so it can install the MAM VS Code
+extension from `../vscode/` (or from the marketplace/Open VSX listings linked
+from the repository root README).
 
 ## Files
 
 | Path | Purpose |
 |------|---------|
 | `README.md` | This file |
-| `.windsurfrules` | Windsurf rules file — teaches Cascade MAM structure, spec, and `mam` CLI commands |
+| `.windsurfrules` | Workspace rules for Cascade: MAM frontmatter, sections, capabilities format, and CLI workflow |
 
-## Install
+This folder does **not** contain a grammar or extension manifest; highlighting
+comes from the VS Code extension in [`../vscode/`](../vscode/).
 
-### Option A — install the `.vsix`
+## Install the language support
+
+The VS Code extension in `../vscode/` (publisher `arkhangellifejiggy`, name
+`mam-language`, version `2.0.22`) has its latest checked-in built package at
+`../vscode/mam-language-2.0.22.vsix`.
+
+### Option A — install from the VS Code Marketplace or Open VSX
+
+The repository root README links the extension on the
+[VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=ArkhAngelLifeJiggy.mam-language)
+and [Open VSX](https://open-vsx.org/extension/arkhangellifejiggy/mam-language).
+In Windsurf's Extensions panel, search for **MAM - Machine Agent Modules** and
+install it.
+
+### Option B — install the local VSIX
 
 ```bash
-windsurf --install-extension /path/to/mam-language-2.0.0.vsix
+windsurf --install-extension ../vscode/mam-language-2.0.22.vsix
 ```
 
-### Option B — VS Code Marketplace
+Or use the Extensions panel's *Install from VSIX...* action.
 
-Windsurf supports the VS Code Marketplace. In the Extensions panel
-(Ctrl/Cmd+Shift+X) search for **MAM - Machine Agent Modules** (publisher
-`tcp-ecosystem`) and install.
+### Option C — develop locally
 
-### Option C — copy into Windsurf's extension directory
+Open `../vscode/` in VS Code/Windsurf, press `F5` to launch the Extension
+Development Host, or package the extension with `vsce` as described in
+`../vscode/README.md`.
 
-Copy the extension folder into `~/.windsurf/extensions` and restart Windsurf.
+## Use the Windsurf rule
+
+Copy `.windsurfrules` into your project root so Cascade picks it up. It
+describes:
+
+- `.mam` / `.mam.md` file structure, YAML frontmatter fields, and section
+  layout (`Purpose`, `Inputs`, `Outputs`, `Capabilities`, `Rules`, `Workflow`,
+  `Python`, `Tests`, `Examples`, `References`, ...)
+- the capability sub-section format
+- CLI workflow: `mam init`, `mam new`, `mam validate`, `mam build`, `mam run`,
+  and `mam test`
 
 ## Usage
 
-After install, `.mam` and `.mam.md` files get MAM highlighting (scope
-`text.html.markdown.mam`).
+With the extension installed, `.mam` and `.mam.md` files use the MAM grammar
+(root scope `text.html.markdown.mam`) and the six MAM commands, diagnostics,
+snippets, formatting, folding, outline, hover, and native language icon. See
+[`../vscode/README.md`](../vscode/README.md) for the command, setting, and
+keybinding reference.
 
-The MAM CLI drives the workflow:
-
-```bash
-mam validate module.mam.md    # validate a module (or `mam validate` for the project)
-mam run module.mam.md         # run a module natively (or `mam run` for the entry)
-mam build module.mam.md       # compile to targets
-mam test module.mam.md        # run the module's test suite
-```
-
-## AI rules
-
-`.windsurfrules` is picked up automatically by Cascade and gives it the MAM
-spec: frontmatter fields (`id`, `version`, `type`, `runtime`, `capabilities`,
-`permissions`, `dependencies`, ...), the section layout, and the `mam` CLI
-commands.
+The MAM CLI (`mam`) must be available on `PATH` for diagnostics and commands;
+build it from the repository root with `pnpm install && pnpm build` or install
+it in your environment.

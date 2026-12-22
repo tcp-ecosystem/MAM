@@ -39,20 +39,27 @@ public class MamBuilder extends IncrementalProjectBuilder {
   private static boolean isMamFile(IFile file) {
     String extension = file.getFileExtension();
     return "mam".equalsIgnoreCase(extension)
-        || ("md".equalsIgnoreCase(extension) && file.getName().endsWith(".mam.md"));
+        || ("md".equalsIgnoreCase(extension)
+            && file.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".mam.md"));
   }
 
   private void validate(IFile file) {
     try {
-      Process process = new ProcessBuilder("mam", "validate", file.getLocation().toOSString()).start();
-      String stderr = readAll(process.getErrorStream());
-      String stdout = readAll(process.getInputStream());
+      Process process = new ProcessBuilder("mam", "validate", file.getLocation().toOSString())
+          .redirectErrorStream(true)
+          .start();
+      String output = readAll(process.getInputStream());
       int exitCode = process.waitFor();
       if (exitCode != 0) {
-        String message = stderr.isBlank() ? stdout : stderr;
-        addErrorMarker(file, message.trim());
+        String message = output.isBlank()
+            ? "mam validate failed with exit code " + exitCode
+            : output.trim();
+        addErrorMarker(file, message);
       }
-    } catch (IOException | InterruptedException e) {
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      addErrorMarker(file, "mam validate was interrupted");
+    } catch (IOException e) {
       addErrorMarker(file, "mam validate could not run: " + e.getMessage());
     }
   }
