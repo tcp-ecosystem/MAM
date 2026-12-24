@@ -160,6 +160,50 @@ describe('native code-block execution', () => {
     });
   }, 30_000);
 
+  it('executes Python blocks independently so __future__ imports and dataclasses work', async () => {
+    const root = await fixture();
+    const implementation = [
+      '"""Python block with a module docstring and future import."""',
+      'from __future__ import annotations',
+      '',
+      'from dataclasses import dataclass',
+      '',
+      '@dataclass',
+      'class Item:',
+      '    name: str',
+      '    count: int = 1',
+      '',
+      'def describe(payload: dict) -> dict[str, object]:',
+      '    item: Item = Item(str(payload.get("name", "world")), int(payload.get("count", 1)))',
+      '    return {"name": item.name.upper(), "count": item.count}',
+    ].join('\n');
+    const tests = [
+      'from __future__ import annotations',
+      '',
+      'sample: Item = Item("ada", 2)',
+      'assert sample.name == "ada" and sample.count == 2',
+    ].join('\n');
+    const examples = [
+      'from __future__ import annotations',
+      '',
+      'result: dict[str, object] = describe(INPUTS)',
+    ].join('\n');
+
+    const results = await executeCodeBlockSections(astWith({
+      Python: [['python', implementation]],
+      Tests: [['python', tests]],
+      Examples: [['python', examples]],
+    }), { name: 'Ada', count: 3 }, 15_000, { projectRoot: root });
+
+    expect(results).toHaveLength(1);
+    expect(results[0]).toMatchObject({
+      language: 'python',
+      status: 'ok',
+      result: { name: 'ADA', count: 3 },
+    });
+    expect(results[0].error).toBeUndefined();
+  }, 30_000);
+
   it('resolves Python imports from the project root', async () => {
     const root = await fixture({
       'helper.py': 'def double(value):\n    return value * 2\n',

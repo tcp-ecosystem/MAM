@@ -90,13 +90,16 @@ Verified 2026-12-22 on the current tree:
 - `runtime/tests/lir.test.ts`: **20/20** (the historical full-runtime baseline is
   **513/513**; the full suite was not repeated for this audit).
 - `cli` targeted runs: `lir` command **4/4** (20s per-test timeout),
-  `new` command **7/7**, new `codeblock-runtime.test.ts` **16/16**.
+  `new` command **7/7**, `codeblock-runtime.test.ts` **17/17**.
   The full CLI suite was not repeated end-to-end because Vitest collection
   exceeded the host command timeout; this is a verification gap, not a known
   LIR failure.
 - Examples: **27** folders, **83** `.mam` files, all `.mam.md` twins
   byte-identical; all **83/83** run successfully with sample inputs. The
   `interop` example still passes Python 3/3 and Node 2/2.
+- Spec corpus: all **30/30** `spec/**/*.mam` modules run; the Python block
+  runner compiles each block separately in one shared module namespace, so
+  `from __future__` imports and dataclasses work.
 - JSON contract: `mam lir invoke --format json` and `mam run --format json`
   keep JSON on stdout; observability remains on stderr.
 - Native code blocks are tested separately in `docs/guides/codeblocks.md` and

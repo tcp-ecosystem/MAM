@@ -86,6 +86,7 @@ A failed execution fails the run and appears in top-level `errors`.
 - For Node/JavaScript, use `result` (or the other named variables listed above). ESM `import`/`export` and CommonJS `require`/`module.exports` are both supported. `__dirname` and `__filename` point into the project root.
 - The Node temporary file is written in the project root so relative imports and the project's `node_modules` resolve.
 - The Python temporary script adds the project root to `sys.path` and runs with cwd set to the project root.
+- Python blocks are compiled and executed one block at a time in a shared module namespace. Module docstrings, per-block `from __future__` imports, and dataclasses work, while functions and variables remain visible to later `## Tests` and `## Examples` blocks.
 
 Example Python block:
 

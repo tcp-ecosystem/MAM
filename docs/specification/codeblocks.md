@@ -104,6 +104,7 @@ Go and Rust blocks are concatenated into one source program before compilation. 
 - Node/JavaScript code uses `result` (or the other named variables above). ESM `import`/`export` and CommonJS `require`/`module.exports` are supported. `__dirname` and `__filename` point into the project root.
 - The Node temporary file is written in the project root so relative imports and the project's `node_modules` resolve.
 - The Python temporary script adds the project root to `sys.path` and runs with cwd set to the project root.
+- Python blocks are compiled individually into a shared module namespace, so module docstrings, per-block `from __future__` imports, and dataclasses work while later tests/examples see earlier definitions.
 
 ### Shell, PowerShell, Go, and Rust
 

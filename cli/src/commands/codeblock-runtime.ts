@@ -394,24 +394,40 @@ function pythonCommands(sourceEnv: NodeJS.ProcessEnv): string[] {
   return process.platform === 'win32' ? ['python', 'py'] : ['python3', 'python'];
 }
 
+function pythonLiteral(value: unknown): string {
+  return JSON.stringify(JSON.stringify(value));
+}
+
 function pythonScript(blocks: BlockSet, inputsJson: string): string {
+  const implementation = pythonLiteral(unitValues(blocks.implementation));
+  const tests = pythonLiteral(unitValues(blocks.tests));
+  const examples = pythonLiteral(unitValues(blocks.examples));
   const lines = [
     'import json as _mam_json, os as _mam_os, sys as _mam_sys, types as _mam_types',
     '_mam_root = _mam_os.getcwd()',
     'if _mam_root not in _mam_sys.path: _mam_sys.path.insert(0, _mam_root)',
-    `INPUTS = _mam_json.loads(${JSON.stringify(inputsJson)})`,
+    '_mam_user = _mam_types.ModuleType("__main__")',
+    '_mam_user.__dict__["__file__"] = __file__',
+    '_mam_sys.modules["__main__"] = _mam_user',
+    '_mam_ns = _mam_user.__dict__',
+    `_mam_ns["INPUTS"] = _mam_json.loads(${JSON.stringify(inputsJson)})`,
+    `_mam_implementation = _mam_json.loads(${implementation})`,
+    `_mam_tests = _mam_json.loads(${tests})`,
+    `_mam_examples = _mam_json.loads(${examples})`,
+    '_mam_run = [("implementation", _mam_implementation), ("tests", _mam_tests), ("examples", _mam_examples)]',
     '_mam_before = None',
-    ...unitValues(blocks.implementation),
-    ...unitValues(blocks.tests),
-    '_mam_before = set(globals())',
-    ...unitValues(blocks.examples),
+    'for _mam_phase, _mam_blocks in _mam_run:',
+    '    for _mam_index, _mam_source in enumerate(_mam_blocks):',
+    '        exec(compile(_mam_source, "<mam-%s-%d>" % (_mam_phase, _mam_index + 1), "exec"), _mam_ns)',
+    '    if _mam_phase == "tests":',
+    '        _mam_before = set(_mam_ns)',
     '_mam_payload = {"result": None, "variables": {}}',
     'for _mam_name in ("result", "output", "findings", "response", "report", "verdict"):',
-    '    if _mam_name in globals():',
-    '        _mam_payload["result"] = globals()[_mam_name]',
+    '    if _mam_name in _mam_ns:',
+    '        _mam_payload["result"] = _mam_ns[_mam_name]',
     '        break',
-    'for _mam_name, _mam_value in list(globals().items()):',
-    '    if _mam_name in _mam_before or _mam_name.startswith("_") or _mam_name == "INPUTS":',
+    'for _mam_name, _mam_value in list(_mam_ns.items()):',
+    '    if _mam_before is None or _mam_name in _mam_before or _mam_name.startswith("_") or _mam_name == "INPUTS":',
     '        continue',
     '    if callable(_mam_value) or isinstance(_mam_value, _mam_types.ModuleType):',
     '        continue',
@@ -424,7 +440,7 @@ function pythonScript(blocks: BlockSet, inputsJson: string): string {
     '    _mam_payload["result"] = next(iter(_mam_payload["variables"].values()))',
     `print("${RESULT_MARKER}" + _mam_json.dumps(_mam_payload, default=str, allow_nan=False))`,
   ];
-  return lines.join('\n\n');
+  return lines.join('\n');
 }
 
 async function executePythonCodeBlocks(

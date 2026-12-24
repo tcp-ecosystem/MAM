@@ -48,11 +48,15 @@ template folders; 27 example folders with 83 `.mam` files and byte-identical
   `modules/examples/multilang/` runs Python and JavaScript in one system
   (`input.json`, byte-identical `.mam`/`.mam.md` twins, contracts module).
 - **Verification.** New `cli/tests/commands/codeblock-runtime.test.ts` passes
-  **16/16** (Python, JavaScript, TypeScript, PowerShell, Shell/PowerShell/Go/Rust
-  mock-runner contracts, missing runtimes, timeout, output cap, environment
-  filtering, project-root resolution, compile-failure coverage). `mam new` tests pass
-  **7/7**; runtime LIR **20/20**; `mam lir` command tests pass **4/4** with a 20s
-  per-test timeout.
+  **17/17** (Python including per-block `from __future__` imports/dataclasses,
+  JavaScript, TypeScript, PowerShell, Shell/PowerShell/Go/Rust mock-runner
+  contracts, missing runtimes, timeout, output cap, environment filtering,
+  project-root resolution, compile-failure coverage). Python blocks now compile
+  individually into one shared module namespace instead of being concatenated
+  after harness imports, fixing `from __future__` failures in the rewritten
+  spec modules. `mam new` tests pass **7/7**; runtime LIR **20/20**; `mam lir`
+  command tests pass **4/4** with a 20s per-test timeout. Spec corpus:
+  **30/30** `.mam` modules run successfully (all 9 grammar modules included).
   Example audit: **27** folders, **83** `.mam` files, all twins byte-identical;
   the new example validates 0/0/0 and all **83/83** examples run successfully
   with sample inputs. Full CLI suite was not rerun end-to-end in this session.
@@ -80,6 +84,11 @@ what is implemented, what was under-documented, and what remains open.
 - Native code-block execution (Python, JavaScript/TypeScript, Shell,
   PowerShell, Go, Rust), its hardening contract, and the multi-language example
   were absent from the specification/guide and tracking files; documented.
+- The rewritten spec corpus exposed a Python block-runner bug: prepending
+  harness imports before user blocks broke every block using
+  `from __future__ import annotations` (2/9 grammar modules and several section
+  modules failed). Python blocks are now compiled/executed individually into one
+  shared module namespace; all 30 spec modules pass.
 - The SDK inventory is 12 directories (`sdk/core`, `sdk/javascript`,
   `sdk/typescript`, and language SDKs for C, C++, C#, Go, Java, Python, Ruby,
   Rust, SQL), not only the four rows shown in the older Build Status table.

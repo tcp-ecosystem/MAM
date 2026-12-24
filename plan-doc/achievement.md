@@ -125,7 +125,7 @@ runtime, with a normalized result shape across languages.
 | Module resolution | Node temp file in project root (relative and `node_modules` imports work); Python adds project root to `sys.path` |
 | Docs | `docs/guides/codeblocks.md`, `docs/specification/codeblocks.md`, `docs/index.md` |
 | Example | `modules/examples/multilang/` (Python + JavaScript, `input.json`, contracts, twins) |
-| Verification | `codeblock-runtime.test.ts`: **16/16**; 27 example folders / 83 `.mam` files, twins identical, **83/83** run; commit `bb960b8` |
+| Verification | `codeblock-runtime.test.ts`: **17/17**; 27 example folders / 83 `.mam` files, twins identical, **83/83** run; all **30/30** spec modules run; commits `bb960b8`, Python future-import fix |
 
 Go/Rust/Bash adapters were contract-tested with a deterministic mock runner;
 their toolchains were unavailable or broken on the authoring machine. PowerShell,
@@ -158,7 +158,7 @@ summing the docs:
 
 - **Tests:** 4,039-passing baseline (2026-10-07, 30 packages; `registry/server`
   had a Windows `ENOTEMPTY` cleanup flake). Later targeted suites: runtime LIR
-  20/20, CLI code blocks 16/16, `mam new` 7/7, examples 83/83 run.
+  20/20, CLI code blocks 17/17, `mam new` 7/7, examples 83/83 run, spec 30/30 run.
 - **Packages:** 31 leaf workspace packages (30 publishable + 1 private)
 - **CLI:** 52 top-level entries (51 commands plus `help`; aliases included)
 - **Templates/examples:** 19 template folders; 27 example folders / 83 `.mam`
