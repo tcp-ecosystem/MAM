@@ -8,7 +8,7 @@ type: system
 author: MAM Team
 
 description: >
-  Entry system for the MAM v2 specification. Composes all 29 grammar and
+  Entry system for the MAM v2 specification. Composes all 33 grammar and
   section modules, validates ids, groups, manifest membership and the dependency
   graph, reports inventories, and renders deterministic Markdown documentation.
 
@@ -25,6 +25,14 @@ tags:
 
 dependencies:
   - name: grammar-tokens
+    version: ">=2.0.0"
+  - name: grammar-frontmatter
+    version: ">=2.0.0"
+  - name: grammar-codeblock
+    version: ">=2.0.0"
+  - name: grammar-inline
+    version: ">=2.0.0"
+  - name: grammar-section
     version: ">=2.0.0"
   - name: grammar-agent
     version: ">=2.0.0"
@@ -97,7 +105,7 @@ permissions:
 
 ## Purpose
 
-Entry system for the MAM v2 specification. It composes the 9 grammar modules and
+Entry system for the MAM v2 specification. It composes the 13 grammar modules and
 20 section modules into one validated registry, then answers mechanically which
 modules exist, which group each belongs to, and whether the declared dependency
 graph is internally consistent. Validation covers request parameters, id syntax
@@ -131,6 +139,10 @@ rendering emits deterministic Markdown for documentation builds.
 ### Grammar
 
 - **Token Grammar** (`grammar-tokens`) — lexical tokens, precedence rules, and lexer states
+- **Frontmatter Grammar** (`grammar-frontmatter`) — YAML front matter containers, keys, values, collections, and multiline strings
+- **Code Block Grammar** (`grammar-codeblock`) — fenced code blocks, languages, metadata, nested fences, and special block kinds
+- **Inline Grammar** (`grammar-inline`) — inline formatting, links, images, references, math, entities, and escapes
+- **Section Grammar** (`grammar-section`) — section containers and typed content elements
 - **Agent Grammar** (`grammar-agent`) — role, goal, tools, memory, and handoff declarations
 - **Capabilities Grammar** (`grammar-capabilities`) — capability declarations exposed by modules
 - **Dependencies Grammar** (`grammar-dependencies`) — dependency references and version constraints
@@ -167,7 +179,7 @@ rendering emits deterministic Markdown for documentation builds.
 
 ### compose
 
-Build an immutable registry of all 29 module descriptors with group, category,
+Build an immutable registry of all 33 module descriptors with group, category,
 title, summary, and internal dependency metadata, then compose the grammar and
 section modules into a single report in deterministic order.
 
@@ -185,7 +197,7 @@ sorted-key JSON reports.
 
 ## Rules
 
-- The composition contains exactly 29 modules: 9 grammar ids and 20 section ids.
+- The composition contains exactly 33 modules: 13 grammar ids and 20 section ids.
 - Module ids are unique across the specification and match `^[a-z][a-z0-9-]{0,63}$`.
 - Every module belongs to exactly one group: `grammar` or `sections`.
 - The registry must contain every required manifest id and no unexpected ids.
@@ -201,7 +213,7 @@ sorted-key JSON reports.
 
 ```mermaid
 flowchart TD
-    Request[Validate mode and group] --> Registry[Load 29 module descriptors]
+    Request[Validate mode and group] --> Registry[Load 33 module descriptors]
     Registry --> Structure[Validate ids, uniqueness, groups, manifest]
     Structure --> Graph[Build dependency graph]
     Graph --> Unknown{Unknown or cyclic edges?}
@@ -294,6 +306,10 @@ class GraphAnalysis:
 
 GRAMMAR_MODULES: tuple[ModuleSpec, ...] = (
     ModuleSpec("grammar-tokens", "grammar", "lexical", "Token Grammar", "Defines lexical tokens, precedence rules, and lexer states."),
+    ModuleSpec("grammar-frontmatter", "grammar", "frontmatter", "Frontmatter Grammar", "Defines YAML front matter containers, keys, values, collections, and multiline strings.", ("grammar-tokens",)),
+    ModuleSpec("grammar-codeblock", "grammar", "codeblock", "Code Block Grammar", "Defines fenced code blocks, languages, metadata, nested fences, and special block kinds.", ("grammar-tokens",)),
+    ModuleSpec("grammar-inline", "grammar", "inline", "Inline Grammar", "Defines inline formatting, links, images, references, math, entities, and escapes.", ("grammar-tokens",)),
+    ModuleSpec("grammar-section", "grammar", "section", "Section Grammar", "Defines section containers and typed content elements for MAM sections.", ("grammar-frontmatter", "grammar-codeblock", "grammar-inline", "grammar-tokens")),
     ModuleSpec("grammar-agent", "grammar", "agent", "Agent Grammar", "Defines agent role, goal, tools, memory, and handoff declarations.", ("grammar-metadata", "grammar-tokens")),
     ModuleSpec("grammar-capabilities", "grammar", "capability", "Capabilities Grammar", "Defines capability declarations exposed by modules and systems.", ("grammar-metadata",)),
     ModuleSpec("grammar-dependencies", "grammar", "dependency", "Dependencies Grammar", "Defines dependency references and version constraints.", ("grammar-metadata",)),
@@ -606,17 +622,18 @@ group: null
 
 ```yaml
 status: ok
-count: 29
+count: 33
 inventory:
-  grammar: 9
+  grammar: 13
   sections: 20
-  total: 29
+  total: 33
 errors: []
 ```
 
 ```python
 EXPECTED_GRAMMAR = {
-    "grammar-tokens", "grammar-agent", "grammar-capabilities", "grammar-dependencies",
+    "grammar-tokens", "grammar-frontmatter", "grammar-codeblock", "grammar-inline", "grammar-section",
+    "grammar-agent", "grammar-capabilities", "grammar-dependencies",
     "grammar-metadata", "grammar-permissions", "grammar-prompt", "grammar-system", "grammar-workflow",
 }
 EXPECTED_SECTIONS = {
@@ -628,7 +645,7 @@ EXPECTED_SECTIONS = {
 
 
 def test_exact_manifest() -> None:
-    assert len(SPEC_REGISTRY) == 29 and len(GRAMMAR_MODULES) == 9 and len(SECTION_MODULES) == 20
+    assert len(SPEC_REGISTRY) == 33 and len(GRAMMAR_MODULES) == 13 and len(SECTION_MODULES) == 20
     ids = [module.id for module in SPEC_REGISTRY]
     assert len(ids) == len(set(ids))
     assert {module.id for module in GRAMMAR_MODULES} == EXPECTED_GRAMMAR
@@ -640,15 +657,15 @@ def test_exact_manifest() -> None:
 def test_inventory_and_filters() -> None:
     report = run_spec("inventory")
     assert report["status"] == "ok" and report["errors"] == [] and report["diagnostics"] == []
-    assert report["count"] == 29
-    assert report["inventory"] == {"grammar": 9, "sections": 20, "total": 29}
-    assert len(report["groups"]["grammar"]) == 9 and len(report["groups"]["sections"]) == 20
+    assert report["count"] == 33
+    assert report["inventory"] == {"grammar": 13, "sections": 20, "total": 33}
+    assert len(report["groups"]["grammar"]) == 13 and len(report["groups"]["sections"]) == 20
     assert "markdown" not in report
     grammar = run_spec("inventory", group="grammar")
-    assert list(grammar["groups"]) == ["grammar"] and grammar["count"] == 9
+    assert list(grammar["groups"]) == ["grammar"] and grammar["count"] == 13
     sections = run_spec("inventory", group="sections")
     assert list(sections["groups"]) == ["sections"] and sections["count"] == 20
-    assert build_inventory() == {"grammar": 9, "sections": 20, "total": 29}
+    assert build_inventory() == {"grammar": 13, "sections": 20, "total": 33}
 
 
 def test_validate_graph_order() -> None:
@@ -656,7 +673,7 @@ def test_validate_graph_order() -> None:
     assert report["status"] == "ok" and report["graph"]["acyclic"] is True
     assert report["graph"]["cycles"] == [] and report["graph"]["unknown_dependencies"] == []
     order = report["graph"]["order"]
-    assert len(order) == 29
+    assert len(order) == 33
     positions = {module_id: index for index, module_id in enumerate(order)}
     for module in SPEC_REGISTRY:
         for dependency in module.dependencies:
@@ -819,13 +836,13 @@ print(validate_graph(custom)[0].code)
 
 ## Conformance
 
-- The composition contains exactly 29 modules: 9 grammar ids and 20 section ids.
+- The composition contains exactly 33 modules: 13 grammar ids and 20 section ids.
 - Module ids are unique, match `^[a-z][a-z0-9-]{0,63}$`, and use only `grammar` or `sections`.
 - Manifest validation reports `REG_MISSING_ID`, `REG_UNEXPECTED_ID`, and `REG_GROUP_MISMATCH`.
 - Every dependency edge resolves to a composed module, otherwise `GRAPH_UNKNOWN_DEPENDENCY` is emitted.
 - The dependency graph is acyclic; cycles and self-loops emit `GRAPH_CYCLE` with a closed path.
 - Topological order is deterministic and places every dependency before its dependent.
-- Inventory reports grammar 9, sections 20, total 29, and group filters limit selection only.
+- Inventory reports grammar 13, sections 20, total 33, and group filters limit selection only.
 - Invalid mode or group values emit `REQ_INVALID_MODE` or `REQ_INVALID_GROUP` without raising.
 - Render output is deterministic Markdown containing every selected module id.
 - Reports are JSON-serializable, sorted-key serializable, and round-trip through `json.loads`.
@@ -869,15 +886,19 @@ print(validate_graph(custom)[0].code)
 |----------|-------|
 | Specification version | `2.0.0` |
 | System id | `mam-spec` |
-| Grammar modules | 9 |
+| Grammar modules | 13 |
 | Section modules | 20 |
-| Composed modules | 29 |
+| Composed modules | 33 |
 | Valid modes | `inventory`, `validate`, `render` |
 | Valid groups | `grammar`, `sections` |
 | Module id pattern | `^[a-z][a-z0-9-]{0,63}$` |
 
 ## Related Modules
 
+- `grammar-frontmatter` — YAML front matter grammar and validation
+- `grammar-codeblock` — fenced code block grammar and validation
+- `grammar-inline` — inline element grammar and validation
+- `grammar-section` — section content grammar and validation
 - `grammar-system` — system composition grammar and validation
 - `grammar-dependencies` — dependency declaration and resolution grammar
 - `grammar-metadata` — front matter identity and version rules
