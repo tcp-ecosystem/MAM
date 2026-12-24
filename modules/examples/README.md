@@ -35,7 +35,7 @@ folder at `modules/examples/<type>/` containing a worked example of that type.
 | [`policy`](./policy) | Data Access Policy | Ordered allow/deny rules, first match wins, default-deny |
 | [`system`](./system) | Order Processing | `Modules` and `System Definition`, composing validate/charge/fulfil |
 | [`service`](./service) | Worker Health Service | Lifecycle states, bounded loop, graceful drain |
-| [`component`](./component) | Circuit Breaker | A contract-bearing part: closed/open/half-open, injected clock |
+| [`component`](./component) | Cache, Rate Limiter, Retry Policy, Circuit Breaker | Contract-bearing resilience components with injected clocks and validated composition |
 | [`resource`](./resource) | Managed Queue | External provider, desired state, reconcile loop, drain |
 | [`interface`](./interface) | Paginated Search | Opaque cursors, bounded page size, version negotiation |
 | [`contract`](./contract) | Cursor Pagination Contract | Guarantees, compatibility window, breaking-change policy |

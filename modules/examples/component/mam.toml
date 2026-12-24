@@ -4,7 +4,7 @@
 [project]
 name = "component"
 version = "2.0.0"
-description = "Component example folder: a composition root plus canonical .mam/.mam.md modules"
+description = "Resilience component examples: circuit breaker, token bucket rate limiter, TTL cache, and retry policy composed into one system"
 license = "MIT"
 authors = ["TCP Ecosystems"]
 
