@@ -54,7 +54,7 @@ folders compose several:
 
 | Folder | Composes |
 |--------|----------|
-| [`basic/`](./basic) | Six small `module` examples: calculator, hello, password-gen, string-utils, temperature, text-transform |
+| [`basic/`](./basic) | Six production utility modules: calculator, hello, password-gen, string-utils, temperature, text-transform |
 | [`advanced/`](./advanced) | Agent, api-gateway, data-pipeline, knowledge-graph, monitoring-agent, multi-agent-debate, workflow |
 | [`core/`](./core) | configuration, metadata, module, workflow |
 | [`plugins/`](./plugins) | custom-section, export-plugin, memory-plugin, runtime-plugin, validation-plugin |

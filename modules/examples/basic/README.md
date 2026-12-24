@@ -1,88 +1,85 @@
 # Basic MAM Examples
 
-This directory is a complete MAM project. It composes six introductory
-utility modules into one executable system, demonstrating core MAM concepts:
-frontmatter metadata, purpose driven design, inputs and outputs, capabilities,
-rules, workflows, executable Python, tests, and examples.
+A complete MAM project that composes six small, production-oriented utility modules into one
+deterministic system. Each module is a real, runnable MAM document with frontmatter metadata,
+structured inputs and outputs, capabilities, rules, a Mermaid workflow, a stdlib-only Python
+3.12+ reference implementation, tests, examples, conformance requirements, and failure guidance.
 
 ## Layout
 
-```
+```text
 basic/
-├── mam.toml             Project manifest (name, entry, module globs)
-├── system.mam           Entry system that composes the modules
-├── system.mam.md        Identical copy of the entry system
+├── mam.toml
 ├── README.md
+├── system.mam
+├── system.mam.md
 └── modules/
-    ├── hello.mam        Minimal greeting module
-    ├── calculator.mam   Arithmetic operations with validation
-    ├── password-gen.mam Secure random password generation
-    ├── string-utils.mam String manipulation utilities
-    ├── temperature.mam  Temperature scale conversion
-    └── text-transform.mam Case and format transformation
+    ├── hello.mam + hello.mam.md
+    ├── calculator.mam + calculator.mam.md
+    ├── password-gen.mam + password-gen.mam.md
+    ├── string-utils.mam + string-utils.mam.md
+    ├── temperature.mam + temperature.mam.md
+    └── text-transform.mam + text-transform.mam.md
 ```
 
-Each module ships as a `.mam` and `.mam.md` pair with byte identical content.
-The `.mam.md` form is the human facing Markdown source; the `.mam` form is the
-canonical machine readable copy.
+Every `.mam` file ships with a byte-identical `.mam.md` twin.
 
 ## Modules
 
-| Module | Capability | Description |
-|--------|-----------|-------------|
-| `hello` | `greet` | Greets a name and returns a timestamp |
-| `calculator` | `calculate` | Adds, subtracts, multiplies, and divides |
-| `password-gen` | `generate` | Generates secure random passwords |
-| `string-utils` | `manipulate` | Reverses, counts, and extracts text |
-| `temperature` | `convert` | Converts between Celsius, Fahrenheit, Kelvin |
-| `text-transform` | `transform` | Changes case and format of text |
+| File | Module ID | Capability | Focus |
+|------|-----------|------------|-------|
+| `hello.mam` | `hello-world` | `greet` | Validated greetings with deterministic timestamp injection |
+| `calculator.mam` | `calculator` | `calculate` | Arithmetic operations with numeric validation and error results |
+| `password-gen.mam` | `password-gen` | `generate` | Secure password generation and entropy-based strength assessment |
+| `string-utils.mam` | `string-utils` | `manipulate` | Reversal, word counts, palindromes, truncation, email extraction |
+| `temperature.mam` | `temperature` | `convert` | Celsius, Fahrenheit, and Kelvin conversion with absolute-zero checks |
+| `text-transform.mam` | `text-transform` | `transform` | Case and format transforms with length accounting |
+
+`system.mam` (`id: system`, type `system`) is the composition root. It declares a module registry
+with inputs, outputs, dependencies, and the six utility modules; validates ids, capabilities,
+dependencies, edges, and cycles; orders modules deterministically; and dispatches in-memory
+handlers for `demo`, `inventory`, `route`, and `validate` modes through `run_system(...)`.
 
 ## Commands
 
-Run all commands from this directory. Replace `CLI` with the path to the MAM
-CLI entry, for example `node C:\Users\USER\LifeJiggy\Prompt_AI-Support\MAM\cli\dist\index.js`.
+From this directory, using the MAM CLI:
 
-### Validate the project
-
-```powershell
-CLI validate
+```text
+mam validate
+mam build
+mam run modules/hello.mam --format json
+mam run modules/calculator.mam --format json
+mam run system.mam --format json
 ```
 
-Prints `Project valid` when the manifest, system, and modules are consistent.
+From a repository checkout with the CLI built locally:
 
-### Build the project
-
-```powershell
-CLI build
+```text
+node ../../../cli/dist/index.js validate
+node ../../../cli/dist/index.js run modules/hello.mam --format json
+node ../../../cli/dist/index.js run system.mam --format json
 ```
 
-Writes a Python target for every module and the system into `dist/`, for
-example `dist/hello.mam.py`.
+## Quality Gates
 
-### Run a single module
-
-```powershell
-CLI run modules/hello.mam --format json
-CLI run modules/calculator.mam --format json
-CLI run modules/password-gen.mam --format json
-CLI run modules/string-utils.mam --format json
-CLI run modules/temperature.mam --format json
-CLI run modules/text-transform.mam --format json
-```
-
-Each command prints a JSON result with `"success": true`.
-
-### Run the system entry
-
-```powershell
-CLI run system.mam --format json
-```
+- `mam validate` reports 0 errors, 0 warnings, and 0 info for every module and the project.
+- Each `.mam` has a byte-identical `.mam.md` twin.
+- Python fences are stdlib-only Python 3.12+, deterministic, and offline.
+- Test functions under `## Tests` pass when Python blocks execute in document order.
+- Frontmatter identities, capability names, dependency ids, and output contracts are preserved.
 
 ## What You Will Learn
 
-- How to write MAM frontmatter (id, name, version, type, runtime, tags)
-- How to declare inputs, outputs, capabilities, and permissions
-- How to define purpose, rules, and a workflow for a module
-- How to embed executable Python in a Markdown module
-- How to compose modules into a system with `mam.toml` and `system.mam`
-- How to validate, build, and run a complete MAM project
+- How to write MAM frontmatter: identity, type, runtime, tags, dependencies, and permissions.
+- How to declare inputs, outputs, capabilities, rules, and a workflow for a module.
+- How to embed production-grade Python with validation, diagnostics, and real tests.
+- How to compose modules into a validated system with `mam.toml` and `system.mam`.
+- How to pair executable `.mam` sources with byte-identical `.mam.md` twins.
+
+## Related
+
+- [Examples index](../README.md)
+- [Agent example](../agent/README.md)
+- [Advanced example](../advanced/README.md)
+- [MAM specification](../../../spec/SPEC.md)
+- [Repository README](../../../README.md)
