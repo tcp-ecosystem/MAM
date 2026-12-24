@@ -38,7 +38,7 @@ folder at `modules/examples/<type>/` containing a worked example of that type.
 | [`component`](./component) | Cache, Rate Limiter, Retry Policy, Circuit Breaker | Contract-bearing resilience components with injected clocks and validated composition |
 | [`resource`](./resource) | Managed Queue | External provider, desired state, reconcile loop, drain |
 | [`interface`](./interface) | Paginated Search | Opaque cursors, bounded page size, version negotiation |
-| [`contract`](./contract) | Cursor Pagination Contract | Guarantees, compatibility window, breaking-change policy |
+| [`contract`](./contract) | Schema Evolution, Webhook Delivery, Idempotency Key, Cursor Pagination | Guarantees, compatibility windows, breaking-change policies, and family version audit |
 | [`extension`](./extension) | Formatter Extension Point | Hook contract, host API range, priority resolution |
 | [`runtime`](./runtime) | Sandboxed Step Runner | Isolation context, compute/output/timeout budgets, lifecycle |
 | [`package`](./package) | Summarizer Package Manifest | Contents, half-open dependency ranges, checksums, install layout |
