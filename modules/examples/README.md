@@ -27,7 +27,7 @@ folder at `modules/examples/<type>/` containing a worked example of that type.
 | Type | Example | What it demonstrates |
 |------|---------|----------------------|
 | [`module`](./module) | Text Statistics | The generic type: pure transform, no state, no I/O |
-| [`agent`](./agent) | Support Triage Agent | Role, goal, tool calls, escalation, stopping condition |
+| [`agent`](./agent) | Support Triage, Tier 1, Tier 2, On-Call, and QA agents | Role, goal, tool calls, escalation, stop reasons, and validated multi-agent handoffs |
 | [`tool`](./tool) | Rate-Limited HTTP Fetcher | Narrow typed contract, token bucket, idempotency |
 | [`memory`](./memory) | Session Memory | Per-session scoping, per-entry TTL, blocked keys |
 | [`workflow`](./workflow) | Ledger ETL | `Workflow Definition` and `Step:` blocks, retry on one step |
