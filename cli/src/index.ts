@@ -156,6 +156,9 @@ program
         verbose: options.verbose,
         quiet: options.quiet,
         dryRun: options.dryRun,
+        skipValidation: options.validate === false,
+        memoryLimit: options.memoryLimit,
+        env: options.env,
       });
       return;
     }

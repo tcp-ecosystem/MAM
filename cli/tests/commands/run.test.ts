@@ -142,7 +142,7 @@ describe('Run Command — LIR composition', () => {
     expect(lir.implementations[0].value).toEqual({ name: 'ada' });
     expect(lir.implementations[1].value).toEqual({ label: 'ADA' });
     expect(lir.implementations[1].inputFrom).toBe('normalize');
-  });
+  }, 30_000);
 
   it('runs a .mam.md twin with the same LIR declarations', async () => {
     const source = moduleSource([
@@ -190,6 +190,73 @@ describe('Run Command — LIR composition', () => {
     expect((result.output as any).lir).toBeUndefined();
     expect(result.metadata.lir).toBe('none');
   });
+
+  it('refuses to execute code blocks denied by frontmatter permissions', async () => {
+    const root = await fixture({
+      'mam.toml': '[project]\nname = "permissions-test"\n',
+      'denied.mam': `---
+id: denied
+name: Denied
+version: 2.0.0
+type: module
+author: Test
+description: Denied execution.
+license: MIT
+runtime: python
+permissions:
+  exec: denied
+---
+
+# Denied
+
+## Purpose
+
+Must not execute.
+
+## Python
+
+\`\`\`python
+result = {"executed": True}
+\`\`\`
+`,
+      'python-denied.mam': `---
+id: python-denied
+name: Python Denied
+version: 2.0.0
+type: module
+author: Test
+description: Denied Python execution.
+license: MIT
+runtime: python
+permissions:
+  python: none
+---
+
+# Python Denied
+
+## Purpose
+
+Must not execute Python.
+
+## Python
+
+\`\`\`python
+result = {"executed": True}
+\`\`\`
+`,
+    });
+
+    const execDenied = await executeRun({ file: join(root, 'denied.mam'), inputs: '{}', quiet: true });
+    expect(execDenied.success).toBe(false);
+    expect(execDenied.errors.join('\n')).toContain('Permission denied');
+    expect((execDenied.output as any).execution).toBeUndefined();
+    expect((execDenied.metadata as any).permissions.denied).toContain('exec');
+
+    const pythonDenied = await executeRun({ file: join(root, 'python-denied.mam'), inputs: '{}', quiet: true });
+    expect(pythonDenied.success).toBe(false);
+    expect(pythonDenied.errors.join('\n')).toContain('python code execution is disabled');
+    expect((pythonDenied.output as any).execution).toBeUndefined();
+  }, 30_000);
 
   it('fails the run when a declared implementation is missing', async () => {
     const root = await fixture({

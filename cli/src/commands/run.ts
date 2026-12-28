@@ -17,9 +17,9 @@ import { parseMAM } from '@mam/parser';
 import { transformToV2 } from '@mam/compiler';
 import {
   createV2Runtime,
+  DefaultPermissionChecker,
   type MemoryStore,
   type StateManager,
-  type PermissionChecker,
   type EventEmitter as V2EventEmitter,
   type MAMEvent,
 } from '@mam/runtime/v2';
@@ -55,7 +55,7 @@ export interface RunOptions {
   format?: ResultFormat;
   sandbox?: SandboxType;
   memoryLimit?: string;
-  env?: string[];
+  env?: string | string[];
   hooks?: string[];
   plugins?: string[];
   parallel?: boolean;
@@ -183,10 +183,13 @@ class InputParser {
     }
   }
 
-  static parseEnv(envArgs?: string[]): Record<string, string> {
+  static parseEnv(envArgs?: string | string[]): Record<string, string> {
     const env: Record<string, string> = {};
     if (!envArgs) return env;
-    for (const arg of envArgs) {
+    const entries = Array.isArray(envArgs)
+      ? envArgs
+      : envArgs.split(',').map((item) => item.trim()).filter(Boolean);
+    for (const arg of entries) {
       const eqIdx = arg.indexOf('=');
       if (eqIdx > 0) {
         env[arg.slice(0, eqIdx).trim()] = arg.slice(eqIdx + 1).trim();
@@ -1214,7 +1217,11 @@ async function runTargetArtifact(
 ): Promise<ExecutionResult> {
   const spec = resolveTargetSpec(kind, filePath);
   const timeoutMs = Number(options.timeout) || DEFAULT_TIMEOUT_MS;
-  const env = { ...process.env, ...InputParser.parseEnv(options.env) };
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    ...InputParser.parseEnv(options.env),
+  };
+  if (options.inputs !== undefined) env.MAM_INPUTS = options.inputs;
   const cwd = dirname(filePath);
 
   trace.add('target', `Detected ${kind} target artifact`);
@@ -1395,6 +1402,65 @@ async function executeImplementations(
   };
 }
 
+const DENIED_PERMISSION_VALUES = new Set(['denied', 'deny', 'none', 'false', 'no', 'off']);
+const CODE_LANGUAGE_PERMISSION_KEYS: Record<string, string[]> = {
+  python: ['python'],
+  javascript: ['javascript', 'node', 'js'],
+  typescript: ['typescript', 'node', 'ts', 'javascript'],
+  shell: ['shell', 'bash', 'sh'],
+  powershell: ['powershell', 'pwsh'],
+  go: ['go', 'golang'],
+  rust: ['rust', 'rs'],
+};
+
+function permissionValueList(value: unknown): string[] {
+  if (Array.isArray(value)) return value.flatMap((item) => permissionValueList(item));
+  if (value && typeof value === 'object') return Object.values(value).flatMap((item) => permissionValueList(item));
+  if (value === undefined || value === null) return [];
+  return String(value).toLowerCase().split(/[\s,]+/).filter(Boolean);
+}
+
+/**
+ * Evaluate explicit deny declarations in frontmatter permissions.
+ *
+ * MAM's legacy permissions list (`permissions: [network, filesystem]`) is a
+ * declaration of needs, not a deny list. For structured mappings we enforce
+ * explicit execution denials (`exec: denied`, `python: none`, etc.) before any
+ * code block or LIR entry runs. Filesystem/network isolation still belongs to
+ * the deployment sandbox; this is deliberately honest rather than silently
+ * pretending a subprocess is jailed.
+ */
+function evaluateExecutionPermissions(ast: unknown, languages: string[]): { errors: string[]; denied: string[] } {
+  const data = (ast as { frontmatter?: { data?: Record<string, unknown> } } | null)?.frontmatter?.data;
+  const raw = data?.permissions;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { errors: [], denied: [] };
+  }
+  const permissions = raw as Record<string, unknown>;
+  const errors: string[] = [];
+  const denied: string[] = [];
+
+  const execValues = permissionValueList(permissions.exec);
+  if (execValues.some((value) => DENIED_PERMISSION_VALUES.has(value))) {
+    denied.push('exec');
+    errors.push('Permission denied: code/LIR execution is disabled by module permissions (exec denied)');
+  }
+
+  for (const language of languages) {
+    const keys = CODE_LANGUAGE_PERMISSION_KEYS[language] ?? [language];
+    for (const key of keys) {
+      if (!(key in permissions)) continue;
+      const values = permissionValueList(permissions[key]);
+      if (values.some((value) => DENIED_PERMISSION_VALUES.has(value))) {
+        denied.push(language);
+        errors.push(`Permission denied: ${language} code execution is disabled by module permissions (${key} denied)`);
+        break;
+      }
+    }
+  }
+  return { errors: [...new Set(errors)], denied: [...new Set(denied)] };
+}
+
 async function executeRun(options: RunOptions): Promise<ExecutionResult> {
   const startTime = Date.now();
   const trace = new TraceCollector(options.trace || false);
@@ -1494,11 +1560,7 @@ async function executeRun(options: RunOptions): Promise<ExecutionResult> {
         unsubscribe() {}
         history() { return []; }
       }
-      class PermChecker implements PermissionChecker {
-        check() { return { allowed: true as const }; }
-        getAllowed() { return ['*']; }
-        getDenied() { return []; }
-      }
+      const permissionChecker = new DefaultPermissionChecker(module.permissions);
       class EventMgr implements V2EventEmitter {
         private evts: MAMEvent[] = [];
         emit(_e: string, _d?: unknown) {}
@@ -1514,19 +1576,32 @@ async function executeRun(options: RunOptions): Promise<ExecutionResult> {
         memory: new MemStore(),
         events: new EventMgr(),
         state: new StateMgr(),
-        permissions: new PermChecker(),
+        permissions: permissionChecker,
         options: { timeout: Number(options.timeout) || DEFAULT_TIMEOUT_MS },
       });
+
+      // Permission preflight: enforce explicit deny declarations before any
+      // embedded code block or LIR implementation is launched.
+      const plannedCodeBlocks = describeCodeBlockSections(result.ast);
+      const permissionDecision = evaluateExecutionPermissions(
+        result.ast,
+        plannedCodeBlocks.map((item) => item.language),
+      );
+      if (permissionDecision.errors.length > 0) {
+        trace.add('permissions', `Denied: ${permissionDecision.denied.join(', ')}`);
+      }
 
       // Behaviour, not just structure: execute embedded code blocks in their
       // native runtimes (Python, Node, Shell, PowerShell, Go, Rust) so output
       // reflects what the module actually does.
-      const executions = await executeCodeBlockSections(
-        result.ast,
-        inputs as Record<string, unknown>,
-        Number(options.timeout) || DEFAULT_TIMEOUT_MS,
-        { projectRoot: findProjectRoot(filePath) },
-      );
+      const executions = permissionDecision.errors.length > 0
+        ? []
+        : await executeCodeBlockSections(
+          result.ast,
+          inputs as Record<string, unknown>,
+          Number(options.timeout) || DEFAULT_TIMEOUT_MS,
+          { projectRoot: findProjectRoot(filePath) },
+        );
       if (executions.length > 0) {
         trace.add(
           'execute',
@@ -1537,12 +1612,14 @@ async function executeRun(options: RunOptions): Promise<ExecutionResult> {
 
       // Host-language implementations are invoked only when the module
       // explicitly declares them. Pure native modules remain runtime-free.
-      const lirExecution = await executeImplementations(
-        result.ast,
-        inputs as Record<string, unknown>,
-        filePath,
-        Number(options.timeout) || DEFAULT_TIMEOUT_MS,
-      );
+      const lirExecution = permissionDecision.errors.length > 0
+        ? null
+        : await executeImplementations(
+          result.ast,
+          inputs as Record<string, unknown>,
+          filePath,
+          Number(options.timeout) || DEFAULT_TIMEOUT_MS,
+        );
       if (lirExecution) {
         const passed = lirExecution.implementations.filter((item) => item.ok).length;
         trace.add(
@@ -1568,11 +1645,13 @@ async function executeRun(options: RunOptions): Promise<ExecutionResult> {
 
       return {
         success: execResult.success
+          && permissionDecision.errors.length === 0
           && failedExecutions.length === 0
           && (lirExecution?.ok ?? true),
         output,
         errors: [
           ...(execResult.error ? [execResult.error] : []),
+          ...permissionDecision.errors,
           ...failedExecutions.map((item) => item.error ?? `${item.language} execution failed`),
           ...lirErrors,
         ],
@@ -1589,6 +1668,9 @@ async function executeRun(options: RunOptions): Promise<ExecutionResult> {
             ? executions.map((item) => ({ language: item.language, status: item.status }))
             : 'none',
           lir: lirExecution ? (lirExecution.ok ? 'ok' : 'error') : 'none',
+          permissions: permissionDecision.denied.length > 0
+            ? { denied: permissionDecision.denied, enforced: true }
+            : { denied: [], enforced: true },
         },
         trace: trace.getEntries(),
       };

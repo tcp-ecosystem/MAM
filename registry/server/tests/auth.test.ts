@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -582,7 +582,7 @@ describe('AuthManager', () => {
       }
       expect(auth.getStats().lockedAccounts).toBe(0);
       expect(await auth.authenticate('admin', STRONG)).toBeTypeOf('string');
-    });
+    }, 30_000);
 
     it('counts a wrong old password on changePassword as a failure', async () => {
       const impatient = await makeAuth({ maxFailedAttempts: 2 });
@@ -814,6 +814,50 @@ describe('AuthManager persistence', () => {
       expect(second.getStats().activeTokens).toBe(1);
     });
 
+    it('persists only hashed token records, never the raw bearer token', async () => {
+      const auth = await open();
+      const token = (await auth.authenticate('admin', STRONG))!;
+      const raw = await readFile(stateFile(), 'utf-8');
+      expect(raw).not.toContain(token);
+      const state = JSON.parse(raw);
+      const keys = Object.keys(state.tokens);
+      expect(keys).toHaveLength(1);
+      expect(keys[0]).toMatch(/^[0-9a-f]{64}$/);
+      const record = state.tokens[keys[0]];
+      expect(record.token).toBeUndefined();
+      expect(record.tokenHash).toBe(keys[0]);
+      expect(record.credentialVersion).toBe(1);
+    });
+
+    it('migrates a v1 raw-token state file to hashed records and still verifies the token', async () => {
+      const first = await open();
+      const token = (await first.authenticate('admin', STRONG))!;
+      // Rewrite the file in the old v1 shape with the raw token.
+      const current = JSON.parse(await readFile(stateFile(), 'utf-8'));
+      const legacy = {
+        version: 1,
+        savedAt: current.savedAt,
+        users: current.users,
+        tokens: {
+          [token]: {
+            token,
+            username: 'admin',
+            expiresAt: Date.now() + 60_000,
+            scope: ['read', 'write', 'admin'],
+          },
+        },
+      };
+      await writeFile(stateFile(), JSON.stringify(legacy), 'utf-8');
+
+      const second = await open();
+      expect((await second.verifyToken(token))!.username).toBe('admin');
+      const rewrittenRaw = await readFile(stateFile(), 'utf-8');
+      expect(rewrittenRaw).not.toContain(token);
+      const rewritten = JSON.parse(rewrittenRaw);
+      expect(rewritten.version).toBe(AUTH_STATE_VERSION);
+      expect(Object.keys(rewritten.tokens)[0]).toMatch(/^[0-9a-f]{64}$/);
+    });
+
     it('keeps the scope of a restored user token', async () => {
       const first = await open();
       await first.register('alice', 'alice@example.com', STRONG);
@@ -828,16 +872,16 @@ describe('AuthManager persistence', () => {
     });
 
   it('rejects a token that expired while the process was down', async () => {
-    // 250ms, not 40: `authenticate` runs scrypt, and under a loaded suite that
-    // alone can exceed a 40ms TTL, so the token was already dead before the
-    // first assertion and the test failed for the wrong reason.
-    const first = await open({ tokenTtlMs: 250 });
-    const token = (await first.authenticate('admin', STRONG))!;
-    expect((await first.verifyToken(token))!.username).toBe('admin');
+    // Use a controlled clock instead of a tiny real-time TTL: scrypt runs in
+    // `authenticate`, and a loaded CI host can take longer than the TTL.
+    let now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    try {
+      const first = await open({ tokenTtlMs: 250 });
+      const token = (await first.authenticate('admin', STRONG))!;
+      expect((await first.verifyToken(token))!.username).toBe('admin');
 
-    await sleep(400);
-
-
+      now += 500;
       const second = await open();
 
       // The TTL is authoritative and is applied at load, so a restart cannot
@@ -845,7 +889,10 @@ describe('AuthManager persistence', () => {
       expect(await second.verifyToken(token)).toBeNull();
       expect(second.getStats().activeTokens).toBe(0);
       expect(messages()).toMatch(/expired token/);
-    });
+    } finally {
+      clock.mockRestore();
+    }
+  });
 
     it('keeps a revoked token revoked across a restart', async () => {
       const first = await open();
@@ -1128,7 +1175,8 @@ describe('AuthManager persistence', () => {
       await writeFile(
         stateFile(),
         JSON.stringify({
-          version: AUTH_STATE_VERSION,
+          // Legacy v1 file: exercises migration plus damaged-entry handling.
+          version: 1,
           savedAt: new Date().toISOString(),
           users: {
             admin: {

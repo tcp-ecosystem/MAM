@@ -19,10 +19,18 @@
 - **Examples/templates:** 27 example folders / 83 `.mam` files (last cumulative
   audit 83/83 run before concurrent example additions); 19 template folders.
 - **Native runtime:** LIR (external Python/Node JS/TS) plus native code blocks
-  (Python, JS/TS, Shell, PowerShell, Go, Rust) shipped.
+  (Python, JS/TS, Shell, PowerShell, Go, Rust) shipped; project-mode `mam run`
+  now executes reachable composed modules in dependency order (4/4 tests);
+  explicit frontmatter execution denials block code/LIR preflight.
+- **Compilation:** `python` and `javascript` generators embed/execute matching
+  implementation code blocks (2/2 behavioral tests); remaining targets still
+  emit scaffolds.
+- **Registry auth:** state v2 persists SHA-256 token hashes only with v1 raw
+  token migration (auth suite 103/103).
 - **Targeted tests:** runtime LIR 20/20, code blocks 17/17, `mam new` 7/7,
-  `mam lir` 4/4 (20s timeout). Full all-package baseline remains 4,039 from
-  2026-10-07; full rerun not repeated.
+  `mam lir` 4/4 (20s timeout), convert 29/29, parser full 200/200, validator
+  schema 7/7, run 10/10, system-run 4/4, compile-behavior 2/2. Full
+  all-package baseline remains 4,039 from 2026-10-07; full rerun not repeated.
 - **Standalone adoption repos (local, ignored):** 3 starters + 3 Beta v2 proofs
   under `standalone/`, each own Git repo/commit. Tests: API Gateway 14/14,
   Data Pipeline 14/14, Auth Service 10/10; all MAM specs 0/0/0. **Not pushed**:

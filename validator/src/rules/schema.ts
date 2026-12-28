@@ -153,15 +153,26 @@ export function validateFrontMatter(
         'frontmatter.runtime'
       )
     );
-  } else if (!config.allowedRuntimes?.includes(data.runtime)) {
-    errors.push(
-      createValidationError(
-        ErrorCode.INVALID_RUNTIME,
-        `Invalid runtime: "${data.runtime}". Allowed: ${config.allowedRuntimes?.join(', ')}`,
-        frontmatter.location,
-        'frontmatter.runtime'
-      )
-    );
+  } else {
+    // The parser accepts both the legacy scalar (`runtime: python`) and the
+    // canonical structured form (`runtime: { language, version }`). Validate
+    // the language of either shape instead of only the scalar.
+    const runtimeRaw = data.runtime as unknown;
+    const runtimeName = runtimeRaw && typeof runtimeRaw === 'object' && !Array.isArray(runtimeRaw)
+      ? String((runtimeRaw as Record<string, unknown>).language ?? (runtimeRaw as Record<string, unknown>).name ?? '')
+          .split(/\s+/)[0]
+          .toLowerCase()
+      : String(runtimeRaw).split(/\s+/)[0].toLowerCase();
+    if (!config.allowedRuntimes?.includes(runtimeName)) {
+      errors.push(
+        createValidationError(
+          ErrorCode.INVALID_RUNTIME,
+          `Invalid runtime: "${runtimeName}". Allowed: ${config.allowedRuntimes?.join(', ')}`,
+          frontmatter.location,
+          'frontmatter.runtime'
+        )
+      );
+    }
   }
 
   // Validate tags

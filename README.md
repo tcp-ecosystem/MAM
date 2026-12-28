@@ -409,7 +409,12 @@ each with `system.mam` and its own `mam.toml`): multi-module projects that
 ### Native `.mam` Execution
 
 `mam run system.mam` executes the MAM system model **directly through the MAM
-runtime** — it does NOT compile to Python or JavaScript first:
+runtime** — it does NOT compile to Python or JavaScript first. In project mode
+(`mam run` with no file inside a `mam.toml` project), the project is validated,
+reachable dependencies/modules are executed in dependency order (each through
+the same native code-block/LIR pipeline), execution fails fast on the first
+failing module, and per-module results are exposed under
+`output.modules.<id>` with ordering/failure details in `output.composition`.
 
 ```bash
 mam run hello.mam                       # native execution (default)
@@ -438,6 +443,10 @@ their native runtimes and returns real results, not just the parsed manifest:
 - Code blocks run as subprocesses with filtered environments, process-tree
   timeouts, and output caps. This is **not a sandbox**: only run trusted `.mam`
   modules. See the [Code Blocks Guide](./docs/guides/codeblocks.md).
+- Explicit frontmatter execution denials (`permissions: { exec: denied }` or a
+  language key such as `python: none`) block code/LIR execution before any
+  child process starts. Filesystem/network isolation remains the deployment
+  sandbox's responsibility.
 
 Example single-language result:
 
@@ -531,7 +540,11 @@ Reusable templates: `modules/templates/` (19 type folders, basic + advanced).
 
 ## Module Registry (MAM Hub)
 
-MAM Hub is a **production-grade registry service**, not a stub. Three packages:
+MAM Hub is a **working single-node registry reference service**, not a stub.
+It is suitable for local/team use and still requires database/object-storage,
+shared auth/rate-limit infrastructure and multi-tenant execution isolation for
+hosted production at scale (see `plan-doc/production-readiness-audit.md`).
+Three packages:
 
 | Package | Role | Tests |
 |---------|------|-------|
@@ -685,12 +698,13 @@ Aliases: `eco` → `ecosystem`, `viz` → `visualize`, `fmt` → `format`.
 
 ## Compiler Targets
 
-MAM compiles to 16 target languages:
+MAM exposes 19 target generators:
 
 | Target | Command | Extension |
 |--------|---------|-----------|
-| Python | `mam compile module.mam -t python` | `.py` |
-| JavaScript | `mam compile module.mam -t javascript` | `.js` |
+| Python (behavioral) | `mam compile module.mam -t python` | `.py` |
+| JavaScript (behavioral) | `mam compile module.mam -t javascript` | `.js` |
+| TypeScript | `mam compile module.mam -t typescript` | `.ts` |
 | Go | `mam compile module.mam -t go` | `.go` |
 | Rust | `mam compile module.mam -t rust` | `.rs` |
 | C# | `mam compile module.mam -t csharp` | `.cs` |
@@ -706,6 +720,13 @@ MAM compiles to 16 target languages:
 | Kubernetes | `mam compile module.mam -t kubernetes` | `.yaml` |
 | Terraform | `mam compile module.mam -t terraform` | `.tf` |
 | Docker | `mam compile module.mam -t docker` | `Dockerfile` |
+| MAM | `mam compile module.mam -t mam` | `.mam` |
+
+**Behavioral status:** the `python` and `javascript` generators embed and run
+the module's matching implementation code blocks (receiving JSON inputs via
+`MAM_INPUTS`), returning a real `{ result, variables }` payload. The other
+target generators currently emit target-shaped scaffolds/configs with
+placeholder executors; do not treat them as behavioral translation yet.
 
 ---
 

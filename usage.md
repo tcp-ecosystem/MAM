@@ -151,9 +151,16 @@ any module is invalid — the same mode the bundled CI action uses.
 ### 6. Run Natively (no compilation)
 
 ```bash
-mam run                       # run the project entry system natively
+mam run                       # run the entry system + reachable composed modules natively
 mam run modules/hello.mam     # run a single module natively
 ```
+
+In project mode, `mam run` validates the project, executes reachable modules in
+dependency order, fails fast if a module fails, and returns member results under
+`output.modules.<id>` plus `output.composition`. Explicit execution denials in
+frontmatter (`permissions.exec: denied` or a language `none/denied`) prevent
+code/LIR execution from starting. Filesystem/network isolation still belongs
+to the deployment sandbox.
 
 ### 7. Build / Compile
 
@@ -162,6 +169,10 @@ mam build                     # compile the whole project to targets
 mam compile modules/hello.mam -t python
 mam run modules/hello.mam.py  # run a compiled target with its runtime (python)
 ```
+
+The `python` and `javascript` target generators embed and execute matching
+implementation code blocks today; other target generators currently emit
+target-shaped scaffolds/configs.
 
 ---
 

@@ -65,6 +65,16 @@ template folders; 27 example folders with 83 `.mam` files and byte-identical
   **200/200**). Docs corrected to the
   implemented conservative contract; bigger gaps (system execution and
   behavioral compilation) are documented, not claimed fixed.
+- **Post-audit production hardening.** Project-mode `mam run` now executes
+  reachable composed modules in dependency order (fail-fast, aggregated
+  `output.modules` + `composition`; 4/4 tests); Python and JavaScript compiled
+  targets embed/execute implementation code blocks (2/2 tests); explicit
+  frontmatter execution denials block code/LIR before spawn (permission tests
+  pass in `run.test.ts`, 10/10); `@mam/validator` accepts structured runtime
+  (`schema.test.ts` 7/7); registry auth state v2 stores token hashes only with
+  v1 migration (auth suite 103/103). Remaining platform gaps (DB/object
+  storage, sandbox workers, other target translators, npm credentials,
+  load/DR/CI matrix) are listed in the audit remediation notes.
 - **`.gitignore`** now excludes `standalone/`; the nine repositories are
   standalone and do not add files to the MAM monorepo.
 

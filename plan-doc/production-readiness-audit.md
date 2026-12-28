@@ -7,6 +7,20 @@ This is a readiness audit, not a release approval. Ratings are evidence-based: c
 
 ---
 
+## Remediation update (post-audit implementation)
+
+Code-level gaps addressed after the audit snapshot:
+
+- **Auth token storage hardened:** `registry/server` auth state format v2 stores only `sha256(rawToken)` hashes plus `credentialVersion`; raw bearer tokens are never written to `auth.json`. Legacy v1 files migrate on load and are rewritten in v2. Tests added for hash-only persistence and v1 migration; auth suite **103/103** passed.
+- **Execution preflight:** explicit frontmatter denials (`exec: denied`, language `none/denied`) block code/LIR before child-process spawn; CLI permission checker no longer allows everything.
+- **System execution:** project-mode `mam run` now actually runs composed member modules in dependency order with fail-fast/aggregation (no longer entry-only). This removes the "entry-only" runtime correctness blocker for local/project use.
+- **Behavioral compiler start:** Python and JavaScript targets embed and execute implementation code blocks; remaining generators still scaffolds.
+- **Validator/parser consistency:** structured runtime accepted by `@mam/validator` (schema tests 7/7); earlier inline `#`/`|` prose lexer bug fixed (full parser suite 200/200).
+
+**Still requiring external infrastructure/credentials or larger work (not solvable by a single local code edit):** database + object storage + shared cache/rate-limit/session layer and stateless horizontal replicas for the registry; isolated sandbox workers with quotas/multi-tenant identity; remaining target translators; public npm/PyPI release credentials; CI OS matrix/load/chaos/DR programs; full monorepo suite rerun from a clean commit. Therefore the "not production-ready for millions of users" verdict below remains until those platform pieces exist.
+
+---
+
 ## 1. Executive verdict
 
 **MAM is not production-ready for millions of users today.** It is a credible **single-node developer toolchain and reference implementation**, with several well-engineered local-safety details. The blockers are architectural: single-process/filesystem registry, no distributed consistency, no tenant isolation for execution, scaffold-only compilation, and unpublished packages.

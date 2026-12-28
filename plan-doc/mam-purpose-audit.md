@@ -7,6 +7,20 @@ This audit separates **what is actually verified** from **what the documentation
 
 ---
 
+## Remediation update (post-audit implementation)
+
+The original findings below are preserved as the audit record. These P0/P1 code-level gaps were addressed after the snapshot:
+
+- **System/project execution implemented.** `mam run` in project mode (no file argument) now loads the entry system, resolves reachable dependencies/modules in topological order, executes each module through the native code-block/LIR pipeline, fails fast on a failing module, and aggregates results under `output.modules.<id>` + `output.composition`. `projectRunCommand`/`executeProjectRun` in `cli/src/commands/project.ts`; tests in `cli/tests/project/system-run.test.ts` (4/4, Python + JavaScript modules in dependency order + failure skip + dry-run + validation failure). Verified on `standalone/mam-starter-basic`: `mam run --inputs "@input.json" --format json` now executes `modules/greeter.mam` and returns the greeting under `output.modules.greeter.output.execution.result`.
+- **Behavioral compilation for Python + JavaScript.** Active CLI generators embed matching implementation code blocks and execute them with JSON inputs (`MAM_INPUTS`), returning `{ result, variables }`. Tests in `cli/tests/commands/compile-behavior.test.ts` (2/2). **Still scaffold-only:** TypeScript, Go, Rust, C#, Java, WASM and the non-code config targets do not translate/embed behavior yet.
+- **Execution permission preflight.** Explicit frontmatter denials (`exec: denied`, `python: none`, etc.) block code/LIR execution before spawning; CLI v2 runtime now uses `DefaultPermissionChecker` instead of an allow-all checker. Tests in `cli/tests/commands/run.test.ts` (permission denial cases). Filesystem/network isolation and OS-level sandboxing remain deployment responsibilities.
+- **Validator structured runtime compatibility.** `@mam/validator` now accepts `runtime: { language, version }` (with tests), matching the parser and ecosystem modules.
+- **Registry auth tokens at rest.** `registry/server` auth state v2 stores token hashes only; v1 raw-token files migrate on load. Auth suite **103/103** passed. (See production audit for remaining auth/scale gaps.)
+
+**Still open after remediation:** runtime v2 `executeSystem` remains a structural engine path (CLI project run now uses the real execution pipeline); sandboxed multi-tenant worker execution; behavioral generation for remaining compiler targets; registry database/object storage/horizontal scale; npm/PyPI publishing credentials; load/SLO/DR programs.
+
+---
+
 ## 1. Executive verdict
 
 | Claim | Verdict | One-line reason |

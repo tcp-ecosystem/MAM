@@ -46,6 +46,20 @@ describe('Schema Validation', () => {
     expect(errors.some(e => e.code === 'INVALID_ID_FORMAT')).toBe(true);
   });
 
+  it('should accept the canonical structured runtime object', () => {
+    const module = createTestModule();
+    module.frontmatter!.data.runtime = { language: 'python', version: '>=3.12' } as any;
+    const errors = validateFrontMatter(module.frontmatter);
+    expect(errors).toHaveLength(0);
+  });
+
+  it('should still reject an unsupported structured runtime language', () => {
+    const module = createTestModule();
+    module.frontmatter!.data.runtime = { language: 'brainfuck', version: '1.0' } as any;
+    const errors = validateFrontMatter(module.frontmatter);
+    expect(errors.some(e => e.code === 'INVALID_RUNTIME')).toBe(true);
+  });
+
   it('should validate sections', () => {
     const module = createTestModule();
     const errors = validateSections(module.sections);

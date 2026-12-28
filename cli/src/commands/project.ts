@@ -366,26 +366,237 @@ export interface ProjectRunOptions extends ProjectOptions {
   verbose?: boolean;
   quiet?: boolean;
   dryRun?: boolean;
+  /** Skip project manifest/module validation (mirrors `mam run --no-validate`). */
+  skipValidation?: boolean;
+  /** Passed through to native module execution. */
+  memoryLimit?: string;
+  env?: string | string[];
+}
+
+interface ProjectExecutionModuleResult {
+  id: string;
+  path: string;
+  success: boolean;
+  output: Record<string, unknown>;
+  errors: string[];
+  warnings: string[];
+  timeMs: number;
+  metadata: Record<string, unknown>;
+}
+
+/**
+ * Execute the project entry system and the member modules it composes.
+ *
+ * Modules are executed in dependency order (dependencies first) using the same
+ * native pipeline as `mam run <module>`: embedded code blocks and LIR
+ * implementations run for every reachable module, not just the entry file.
+ * The entry's own output is preserved at the top level; every member's result
+ * is exposed under `output.modules.<id>`, with ordering/failure metadata under
+ * `output.composition`.
+ */
+export async function executeProjectRun(options: ProjectRunOptions): Promise<import('./run.js').ExecutionResult> {
+  const startTime = Date.now();
+  const project = await openProject(options);
+  const { executeRun } = await import('./run.js');
+
+  const emptyMetadata = (extra: Record<string, unknown> = {}): Record<string, unknown> => ({
+    project: project.manifest.project.name,
+    entry: null,
+    executionOrder: [],
+    modules: {},
+    ...extra,
+  });
+
+  if (!options.skipValidation) {
+    const validation = await project.validate();
+    if (!validation.valid) {
+      return {
+        success: false,
+        output: {
+          composition: {
+            project: project.manifest.project.name,
+            entry: null,
+            order: [],
+            skipped: [],
+          },
+        },
+        errors: validation.errors,
+        warnings: validation.warnings,
+        timeMs: Date.now() - startTime,
+        memoryUsedBytes: 0,
+        metadata: emptyMetadata({ phase: 'validate', validationErrors: validation.errors }),
+        trace: [],
+      };
+    }
+  }
+
+  const entry = await project.loadEntry();
+  if (!entry) {
+    return {
+      success: false,
+      output: {},
+      errors: ['No entry system found. Set build.entry in mam.toml or add system.mam.'],
+      warnings: [],
+      timeMs: Date.now() - startTime,
+      memoryUsedBytes: 0,
+      metadata: emptyMetadata({ phase: 'load' }),
+      trace: [],
+    };
+  }
+
+  const modules = await project.loadAllModules();
+  const graph = project.buildGraph(modules);
+
+  // Resolve modules by lower-cased id and name (project ids are normalized by
+  // the loader; matching lower-case keeps hand-authored casing forgiving).
+  const byKey = new Map<string, (typeof modules)[number]>();
+  for (const mod of modules) {
+    byKey.set(mod.id.toLowerCase(), mod);
+    byKey.set(mod.name.toLowerCase(), mod);
+  }
+  const entryKey = entry.id.toLowerCase();
+  byKey.set(entryKey, entry);
+
+  const outgoing = new Map<string, string[]>();
+  for (const edge of graph.edges) {
+    const from = byKey.get(edge.from.toLowerCase())?.id.toLowerCase();
+    const to = byKey.get(edge.to.toLowerCase())?.id.toLowerCase();
+    if (!from || !to) continue;
+    const list = outgoing.get(from) ?? [];
+    if (!list.includes(to)) list.push(to);
+    outgoing.set(from, list);
+  }
+
+  // Reachability from the entry through declared dependencies/modules/agents.
+  const reachable = new Set<string>();
+  const stack = [entryKey];
+  while (stack.length > 0) {
+    const current = stack.pop()!;
+    if (reachable.has(current)) continue;
+    reachable.add(current);
+    for (const next of outgoing.get(current) ?? []) {
+      if (!reachable.has(next)) stack.push(next);
+    }
+  }
+
+  const ordered = graph.order
+    .map((id) => byKey.get(id.toLowerCase()))
+    .filter((mod): mod is (typeof modules)[number] => Boolean(mod))
+    .filter((mod) => reachable.has(mod.id.toLowerCase()));
+
+  // Defensive: include the entry even if graph ordering missed it.
+  if (!ordered.some((mod) => mod.id.toLowerCase() === entryKey)) ordered.push(entry);
+  // Ensure the entry is last when it depends on everything else.
+  const orderedIds = ordered.map((mod) => mod.id);
+  if (options.dryRun) {
+    const plan = {
+      dryRun: true,
+      project: project.manifest.project.name,
+      entry: entry.id,
+      executionOrder: orderedIds,
+      modules: ordered.map((mod) => ({
+        id: mod.id,
+        name: mod.name,
+        type: mod.type,
+        path: mod.relativePath,
+      })),
+    };
+    return {
+      success: true,
+      output: plan,
+      errors: [],
+      warnings: [],
+      timeMs: Date.now() - startTime,
+      memoryUsedBytes: 0,
+      metadata: emptyMetadata({ dryRun: true, executionOrder: orderedIds }),
+      trace: [],
+    };
+  }
+
+  const moduleResults: Record<string, ProjectExecutionModuleResult> = {};
+  const moduleMetadata: Record<string, unknown> = {};
+  const results = new Map<string, import('./run.js').ExecutionResult>();
+  const skipped: string[] = [];
+  const errors: string[] = [];
+  const warnings: string[] = [];
+  let failed = false;
+
+  for (const mod of ordered) {
+    if (failed) {
+      skipped.push(mod.id);
+      continue;
+    }
+    const child = await executeRun({
+      file: mod.filePath,
+      inputs: options.inputs,
+      timeout: options.timeout,
+      verbose: options.verbose,
+      quiet: true,
+      format: 'json',
+      memoryLimit: options.memoryLimit,
+      env: options.env,
+    });
+    results.set(mod.id.toLowerCase(), child);
+    moduleResults[mod.id] = {
+      id: mod.id,
+      path: mod.relativePath,
+      success: child.success,
+      output: child.output,
+      errors: child.errors,
+      warnings: child.warnings,
+      timeMs: child.timeMs,
+      metadata: child.metadata,
+    };
+    moduleMetadata[mod.id] = {
+      success: child.success,
+      timeMs: child.timeMs,
+      errors: child.errors.length,
+      warnings: child.warnings.length,
+    };
+    for (const error of child.errors) errors.push(`[${mod.id}] ${error}`);
+    for (const warning of child.warnings) warnings.push(`[${mod.id}] ${warning}`);
+    if (!child.success) failed = true;
+  }
+
+  const entryResult = results.get(entryKey);
+  const success = !failed && Boolean(entryResult?.success ?? false);
+  const output: Record<string, unknown> = {
+    ...(entryResult?.output ?? {}),
+    modules: moduleResults,
+    composition: {
+      project: project.manifest.project.name,
+      entry: entry.id,
+      order: orderedIds,
+      skipped,
+    },
+  };
+
+  return {
+    success,
+    output,
+    errors,
+    warnings,
+    timeMs: Date.now() - startTime,
+    memoryUsedBytes: [...results.values()].reduce((sum, result) => sum + result.memoryUsedBytes, 0),
+    metadata: {
+      ...(entryResult?.metadata ?? {}),
+      project: project.manifest.project.name,
+      entry: entry.id,
+      executionOrder: orderedIds,
+      modules: moduleMetadata,
+      composition: true,
+    },
+    trace: [...results.values()].flatMap((result) => result.trace),
+  };
 }
 
 export async function projectRunCommand(options: ProjectRunOptions): Promise<void> {
-  const project = await openProject(options);
-  const entry = await project.loadEntry();
-  if (!entry) {
-    console.error(chalk.red('No entry system found. Set build.entry in mam.toml or add system.mam.'));
-    process.exit(1);
-  }
-
-  const { runCommand } = await import('./run.js');
-  await runCommand({
-    file: entry.filePath,
-    inputs: options.inputs,
-    timeout: options.timeout,
-    verbose: options.verbose,
-    quiet: options.quiet,
-    format: options.format === 'json' ? 'json' : 'text',
-    dryRun: options.dryRun,
-  });
+  const result = await executeProjectRun(options);
+  const { ResultFormatter } = await import('./run.js');
+  const format = options.format === 'json' ? 'json' : 'text';
+  const formatted = ResultFormatter.format(result, format, options.verbose ?? false);
+  console.log(formatted);
+  process.exitCode = result.success ? 0 : 1;
 }
 
 // ---------------------------------------------------------------------------

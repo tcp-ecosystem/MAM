@@ -32,11 +32,14 @@ const scryptAsync = promisify(scrypt) as (
 export type TokenScope = 'read' | 'write' | 'admin';
 
 export interface AuthToken {
-  token: string;
+  /** SHA-256 hash of the bearer token; the raw token is never persisted. */
+  tokenHash: string;
   username: string;
   /** Absolute expiry, epoch milliseconds. */
   expiresAt: number;
   scope: TokenScope[];
+  /** Credential serial in force when minted (invalidates on password change). */
+  credentialVersion: number;
 }
 
 export interface UserInfo {
@@ -97,7 +100,7 @@ export interface AuthManagerOptions {
  * switch, so an older file is rewritten into the current shape instead of being
  * parsed on a guess about what its fields mean.
  */
-export const AUTH_STATE_VERSION = 1;
+export const AUTH_STATE_VERSION = 2;
 
 /** Name of the state file inside `dataDir`. */
 export const AUTH_STATE_FILE = 'auth.json';
@@ -105,17 +108,26 @@ export const AUTH_STATE_FILE = 'auth.json';
 /**
  * Everything that has to outlive a restart, in one file.
  *
- * Tokens are stored deliberately. Re-authenticating every client on every
- * deploy defeats the point of issuing a session token at all, and a token here
- * is already worthless without the process that issued it. Their `expiresAt` is
- * authoritative: an expired token is dropped at load time and re-checked on every
- * use, so a restart cannot extend a session's life.
+ * Session tokens are stored deliberately so a deploy does not sign every user
+ * out, but only as SHA-256 hashes (v2 format). A copied `auth.json` no longer
+ * grants access to any active session. Their `expiresAt` is authoritative: an
+ * expired token is dropped at load time and re-checked on every use, so a
+ * restart cannot extend a session's life.
  */
 export interface AuthStateFile {
   version: number;
   savedAt: string;
   users: Record<string, UserRecord>;
+  /** Keyed by token hash (`sha256(rawToken)`). */
   tokens: Record<string, AuthToken>;
+}
+
+/** Legacy v1 token record (raw bearer token stored in `auth.json`). */
+interface LegacyAuthTokenV1 {
+  token: string;
+  username: string;
+  expiresAt: number;
+  scope: TokenScope[];
 }
 
 
@@ -182,6 +194,20 @@ function isAuthToken(value: unknown): value is AuthToken {
   if (typeof value !== 'object' || value === null) return false;
   const token = value as Record<string, unknown>;
   return (
+    typeof token.tokenHash === 'string' &&
+    /^[0-9a-f]{64}$/.test(token.tokenHash) &&
+    typeof token.username === 'string' &&
+    typeof token.expiresAt === 'number' &&
+    typeof token.credentialVersion === 'number' &&
+    Array.isArray(token.scope) &&
+    token.scope.every(isTokenScope)
+  );
+}
+
+function isLegacyAuthToken(value: unknown): value is LegacyAuthTokenV1 {
+  if (typeof value !== 'object' || value === null) return false;
+  const token = value as Record<string, unknown>;
+  return (
     typeof token.token === 'string' &&
     typeof token.username === 'string' &&
     typeof token.expiresAt === 'number' &&
@@ -224,6 +250,8 @@ export class AuthManager {
   /** Set while a coalesced save is in flight or still wanted. */
   private saveRequested = false;
   private saveRunning: Promise<void> | null = null;
+  /** True when a v1 file with raw tokens was read and should be rewritten v2. */
+  private migratedLegacyState = false;
 
   constructor(options: AuthManagerOptions = {}, policy: PasswordPolicy = {}) {
     this.options = {
@@ -276,6 +304,10 @@ export class AuthManager {
   private async runInit(): Promise<void> {
     if (this.isPersistent) {
       await this.loadState();
+      if (this.migratedLegacyState) {
+        this.migratedLegacyState = false;
+        await this.save();
+      }
     }
 
     const admin = this.options.bootstrapAdmin;
@@ -329,13 +361,15 @@ export class AuthManager {
       return;
     }
 
-    const state = this.migrateState(parsed);
-    if (!state) {
+    const migrated = this.migrateState(parsed);
+    if (!migrated) {
       await this.quarantineState(
         `Auth state at ${file} is not a supported format and was not loaded`,
       );
       return;
     }
+    const state = migrated.state;
+    this.migratedLegacyState = migrated.migrated;
 
     let rejected = 0;
     for (const [username, record] of Object.entries(state.users)) {
@@ -350,13 +384,13 @@ export class AuthManager {
     // at mint. A token that expired while the process was down never comes back.
     const now = Date.now();
     let expired = 0;
-    for (const [token, data] of Object.entries(state.tokens)) {
-      if (!isAuthToken(data) || data.token !== token) {
+    for (const [tokenHash, data] of Object.entries(state.tokens)) {
+      if (!isAuthToken(data) || data.tokenHash !== tokenHash) {
         rejected++;
       } else if (!(data.expiresAt > now)) {
         expired++;
       } else {
-        this.tokens.set(token, data);
+        this.tokens.set(tokenHash, data);
       }
     }
 
@@ -373,21 +407,49 @@ export class AuthManager {
    * A version this build does not know about returns null rather than being
    * interpreted on a guess, which is the whole reason the version is on disk.
    */
-  private migrateState(parsed: unknown): AuthStateFile | null {
+  private migrateState(parsed: unknown): { state: AuthStateFile; migrated: boolean } | null {
     if (typeof parsed !== 'object' || parsed === null) return null;
-    const candidate = parsed as Partial<AuthStateFile>;
+    const candidate = parsed as Partial<AuthStateFile> & { version?: unknown };
+    const users = typeof candidate.users === 'object' && candidate.users !== null ? candidate.users : {};
+    const tokens = typeof candidate.tokens === 'object' && candidate.tokens !== null ? candidate.tokens : {};
     switch (candidate.version) {
       case AUTH_STATE_VERSION:
         return {
-          version: AUTH_STATE_VERSION,
-          savedAt: typeof candidate.savedAt === 'string' ? candidate.savedAt : '',
-          users:
-            typeof candidate.users === 'object' && candidate.users !== null ? candidate.users : {},
-          tokens:
-            typeof candidate.tokens === 'object' && candidate.tokens !== null
-              ? candidate.tokens
-              : {},
+          state: {
+            version: AUTH_STATE_VERSION,
+            savedAt: typeof candidate.savedAt === 'string' ? candidate.savedAt : '',
+            users,
+            tokens,
+          },
+          migrated: false,
         };
+      case 1: {
+        // Migrate legacy raw tokens to hashed-only records. Invalid entries are
+        // left out (the caller counts dropped entries; they were never usable).
+        const hashed: Record<string, AuthToken> = {};
+        for (const [raw, value] of Object.entries(tokens as Record<string, unknown>)) {
+          if (!isLegacyAuthToken(value) || value.token !== raw) continue;
+          const parsedVersion = parseInt(raw.slice(-4), 16);
+          const credentialVersion = Number.isFinite(parsedVersion) ? parsedVersion : 1;
+          const tokenHash = sha256(raw);
+          hashed[tokenHash] = {
+            tokenHash,
+            username: value.username,
+            expiresAt: value.expiresAt,
+            scope: value.scope,
+            credentialVersion,
+          };
+        }
+        return {
+          state: {
+            version: AUTH_STATE_VERSION,
+            savedAt: typeof candidate.savedAt === 'string' ? candidate.savedAt : '',
+            users,
+            tokens: hashed,
+          },
+          migrated: true,
+        };
+      }
       default:
         return null;
     }
@@ -596,20 +658,21 @@ export class AuthManager {
     this.clearFailures(username);
     user.lastLogin = new Date().toISOString();
 
-    const token = this.generateToken(username, user.roles);
-    this.tokens.set(token.token, token);
+    const { raw, record } = this.generateToken(username, user.roles);
+    this.tokens.set(record.tokenHash, record);
     this.pruneExpiredTokens();
     await this.saveSoon();
-    return token.token;
+    return raw;
   }
 
   /** Resolves a token to its user, or null when absent, expired or revoked. */
   async verifyToken(token: string): Promise<UserInfo | null> {
-    const tokenData = this.tokens.get(token);
+    const tokenHash = sha256(token);
+    const tokenData = this.tokens.get(tokenHash);
     if (!tokenData) return null;
 
     if (Date.now() >= tokenData.expiresAt) {
-      this.tokens.delete(token);
+      this.tokens.delete(tokenHash);
       // Deliberately not awaited: verifying a token happens on every request,
       // and the only thing worth writing is the removal of this dead entry.
       void this.saveSoon();
@@ -622,7 +685,7 @@ export class AuthManager {
     // A password change bumps the credential version, which retires every
     // token minted before it.
     if (!this.isTokenCurrent(tokenData, user)) {
-      this.tokens.delete(token);
+      this.tokens.delete(tokenHash);
       void this.saveSoon();
       return null;
     }
@@ -637,7 +700,7 @@ export class AuthManager {
    * operations that act on other users' modules.
    */
   async verifyTokenWithScope(token: string, scope: TokenScope): Promise<UserInfo | null> {
-    const tokenData = this.tokens.get(token);
+    const tokenData = this.tokens.get(sha256(token));
     if (!tokenData) return null;
     if (!tokenData.scope.includes(scope)) return null;
     return this.verifyToken(token);
@@ -645,14 +708,11 @@ export class AuthManager {
 
   /** True when a token exists and carries the given scope. */
   hasScope(token: string, scope: TokenScope): boolean {
-    return this.tokens.get(token)?.scope.includes(scope) ?? false;
+    return this.tokens.get(sha256(token))?.scope.includes(scope) ?? false;
   }
 
   private isTokenCurrent(token: AuthToken, user: UserRecord): boolean {
-    // The version is carried in the scope-free part of the token id, so no
-    // extra field is exposed to clients.
-    const version = parseInt(token.token.slice(-4), 16);
-    return Number.isFinite(version) && version === user.credentialVersion;
+    return Number.isFinite(token.credentialVersion) && token.credentialVersion === user.credentialVersion;
   }
 
   private toUserInfo(user: UserRecord): UserInfo {
@@ -698,7 +758,7 @@ export class AuthManager {
 
   /** Deletes a single token. */
   async revokeToken(token: string): Promise<boolean> {
-    const removed = this.tokens.delete(token);
+    const removed = this.tokens.delete(sha256(token));
     if (removed) await this.saveSoon();
     return removed;
   }
@@ -804,17 +864,25 @@ export class AuthManager {
     };
   }
 
-  private generateToken(username: string, roles: string[]): AuthToken {
+  private generateToken(username: string, roles: string[]): { raw: string; record: AuthToken } {
     const user = this.users.get(username);
-    const version = ((user?.credentialVersion ?? 1) & 0xffff)
-      .toString(16)
-      .padStart(4, '0');
+    const credentialVersion = user?.credentialVersion ?? 1;
+    const version = (credentialVersion & 0xffff).toString(16).padStart(4, '0');
     // Opaque random value; the trailing version lets a rotated credential
     // invalidate the token without exposing anything about the password.
-    const token = randomBytes(32).toString('hex') + version;
+    const raw = randomBytes(32).toString('hex') + version;
     const scope: TokenScope[] = ['read', 'write'];
     if (roles.includes('admin')) scope.push('admin');
-    return { token, username, expiresAt: Date.now() + this.options.tokenTtlMs, scope };
+    return {
+      raw,
+      record: {
+        tokenHash: sha256(raw),
+        username,
+        expiresAt: Date.now() + this.options.tokenTtlMs,
+        scope,
+        credentialVersion,
+      },
+    };
   }
 }
 
