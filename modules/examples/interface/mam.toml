@@ -4,7 +4,7 @@
 [project]
 name = "interface"
 version = "2.0.0"
-description = "Interface example folder: a composition root plus canonical .mam/.mam.md modules"
+description = "Interface examples: paginated search, batch operations, streaming events, resumable upload, and command execution composed into one system"
 license = "MIT"
 authors = ["TCP Ecosystems"]
 

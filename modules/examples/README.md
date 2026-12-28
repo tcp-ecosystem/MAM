@@ -37,7 +37,7 @@ folder at `modules/examples/<type>/` containing a worked example of that type.
 | [`service`](./service) | Worker Health Service | Lifecycle states, bounded loop, graceful drain |
 | [`component`](./component) | Cache, Rate Limiter, Retry Policy, Circuit Breaker | Contract-bearing resilience components with injected clocks and validated composition |
 | [`resource`](./resource) | Managed Queue | External provider, desired state, reconcile loop, drain |
-| [`interface`](./interface) | Paginated Search | Opaque cursors, bounded page size, version negotiation |
+| [`interface`](./interface) | Paginated Search, Batch, Streaming, Upload, Command Interfaces | Opaque cursors, async batches, event streams, resumable uploads, long-running commands, version negotiation |
 | [`contract`](./contract) | Schema Evolution, Webhook Delivery, Idempotency Key, Cursor Pagination | Guarantees, compatibility windows, breaking-change policies, and family version audit |
 | [`extension`](./extension) | Formatter, Lifecycle Hook, Validator, Provider, Command Extension Points | Hook contracts, host API ranges, deterministic priority, discovery, and invocation |
 | [`runtime`](./runtime) | Sandboxed Step Runner | Isolation context, compute/output/timeout budgets, lifecycle |
