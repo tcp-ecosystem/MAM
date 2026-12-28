@@ -4,7 +4,7 @@
 [project]
 name = "interop"
 version = "1.0.0"
-description = "Python and TypeScript implementations orchestrated by a MAM system"
+description = "Python and TypeScript implementations orchestrated by a MAM system with LIR runtime, adapter, policy, dispatcher, and contract modules"
 license = "MIT"
 authors = ["MAM Team"]
 
