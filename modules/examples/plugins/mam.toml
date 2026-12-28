@@ -4,7 +4,7 @@
 [project]
 name = "plugins"
 version = "2.0.0"
-description = "MAM plugin extension examples composed from modules"
+description = "Plugin examples: custom section, export, memory, runtime, and validation plugins composed into one system"
 license = "MIT"
 authors = ["MAM Examples"]
 
