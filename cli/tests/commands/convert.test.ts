@@ -8,7 +8,7 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { mkdtemp, writeFile, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, writeFile, readFile, rm, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseMAM } from '@mam/parser';
@@ -359,6 +359,50 @@ describe('convertCommand', () => {
     expect(result.valid).toBe(true);
     expect(result.warnings.some((w) => w.includes('CB001'))).toBe(true);
     expect(await readFile(result.output, 'utf-8')).toBe(await readFile(result.twin, 'utf-8'));
+  });
+
+  it('converts a directory recursively and ignores .mam.md twins', async () => {
+    const src = join(dir, 'docs');
+    await mkdir(join(src, 'nested'), { recursive: true });
+    await writeFile(join(src, 'one.md'), '# One\n\nFirst doc.\n', 'utf-8');
+    await writeFile(join(src, 'nested', 'two.markdown'), '# Two\n\nSecond doc.\n', 'utf-8');
+    await writeFile(join(src, 'already.mam.md'), 'not a source twin\n', 'utf-8');
+
+    const result = await convertCommand({ file: src, author: 't' }) as any;
+    expect(result.directory).toBe(src);
+    expect(result.success).toBe(true);
+    expect(result.total).toBe(2);
+    expect(result.converted).toBe(2);
+    expect(result.failed).toBe(0);
+    for (const file of result.files) {
+      expect(await readFile(file.twin, 'utf-8')).toBe(await readFile(file.output, 'utf-8'));
+    }
+    await expect(readFile(join(src, 'already.mam'), 'utf-8')).rejects.toThrow();
+  });
+
+  it('continues a directory conversion after a per-file failure and reports it', async () => {
+    const src = join(dir, 'batch');
+    await mkdir(src, { recursive: true });
+    await writeFile(join(src, 'keep.md'), '# Keep\n\nValid.\n', 'utf-8');
+    await writeFile(join(src, 'blocked.md'), '# Blocked\n\nValid.\n', 'utf-8');
+    // Pre-create the canonical output to trigger overwrite refusal.
+    await writeFile(join(src, 'blocked.mam'), 'existing', 'utf-8');
+
+    const result = await convertCommand({ file: src, author: 't' }) as any;
+    expect(result.success).toBe(false);
+    expect(result.total).toBe(2);
+    expect(result.converted).toBe(1);
+    expect(result.failed).toBe(1);
+    expect(result.failures[0].source).toContain('blocked.md');
+    expect(result.failures[0].error).toContain('Refusing to overwrite');
+    expect(await readFile(join(src, 'keep.mam'), 'utf-8')).toContain('id: keep');
+  });
+
+  it('rejects --out when converting a directory', async () => {
+    const src = join(dir, 'batch-out');
+    await mkdir(src, { recursive: true });
+    await writeFile(join(src, 'one.md'), '# One\n\nText.\n', 'utf-8');
+    await expect(convertCommand({ file: src, out: join(dir, 'x.mam') })).rejects.toThrow(/--out cannot be combined/);
   });
 
   it('merges existing frontmatter during a command conversion', async () => {

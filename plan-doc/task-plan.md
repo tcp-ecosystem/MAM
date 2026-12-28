@@ -28,9 +28,11 @@
 - **Registry auth:** state v2 persists SHA-256 token hashes only with v1 raw
   token migration (auth suite 103/103).
 - **Targeted tests:** runtime LIR 20/20, code blocks 17/17, `mam new` 7/7,
-  `mam lir` 4/4 (20s timeout), convert 29/29, parser full 200/200, validator
-  schema 7/7, run 10/10, system-run 4/4, compile-behavior 2/2. Full
-  all-package baseline remains 4,039 from 2026-10-07; full rerun not repeated.
+  `mam lir` 4/4 (20s timeout), convert 32/32, twin 3/3, parser full 202/202,
+  validator schema 7/7, run 10/10, system-run 4/4, compile-behavior 2/2,
+  compiler 11/11, auth 103/103; Go/Rust toolchain tests added (skipped locally,
+  run in new CI `polyglot-toolchains` job). Full all-package baseline remains
+  4,039 from 2026-10-07; full rerun not repeated.
 - **Standalone adoption repos (local, ignored):** 3 starters + 3 Beta v2 proofs
   under `standalone/`, each own Git repo/commit. Tests: API Gateway 14/14,
   Data Pipeline 14/14, Auth Service 10/10; all MAM specs 0/0/0. **Not pushed**:

@@ -397,7 +397,8 @@ interface ProjectExecutionModuleResult {
 export async function executeProjectRun(options: ProjectRunOptions): Promise<import('./run.js').ExecutionResult> {
   const startTime = Date.now();
   const project = await openProject(options);
-  const { executeRun } = await import('./run.js');
+  const { executeRun, InputParser } = await import('./run.js');
+  const baseInputs = InputParser.parse(options.inputs) as Record<string, unknown>;
 
   const emptyMetadata = (extra: Record<string, unknown> = {}): Record<string, unknown> => ({
     project: project.manifest.project.name,
@@ -521,14 +522,54 @@ export async function executeProjectRun(options: ProjectRunOptions): Promise<imp
   const warnings: string[] = [];
   let failed = false;
 
+  /**
+   * What a dependent module receives as its upstream value: the embedded
+   * code-block result when present, otherwise the final LIR value, otherwise
+   * the module's output object. This keeps composition useful without leaking
+   * execution bookkeeping into business inputs.
+   */
+  const publicResultFor = (output: Record<string, unknown>): unknown => {
+    const execution = output.execution as { result?: unknown } | undefined;
+    if (execution && Object.prototype.hasOwnProperty.call(execution, 'result') && execution.result !== undefined) {
+      return execution.result;
+    }
+    const lir = output.lir as { implementations?: Array<{ value?: unknown }> } | undefined;
+    const lastLir = lir?.implementations?.filter((item) => item.value !== undefined).at(-1);
+    if (lastLir) return lastLir.value;
+    return output;
+  };
+
   for (const mod of ordered) {
     if (failed) {
       skipped.push(mod.id);
       continue;
     }
+
+    // Inject direct dependency results for modular data flow:
+    //   INPUTS.dependencies.<depId> = public result of that dependency
+    //   INPUTS.upstream = that result when there is exactly one direct dependency
+    // Original inputs remain at the top level.
+    const modKey = mod.id.toLowerCase();
+    const directDeps = (outgoing.get(modKey) ?? []).filter((depKey) => results.has(depKey));
+    const childInputs: Record<string, unknown> = { ...baseInputs };
+    if (directDeps.length > 0) {
+      const dependencyValues: Record<string, unknown> = {};
+      for (const depKey of directDeps) {
+        const depMod = byKey.get(depKey);
+        const depId = depMod?.id ?? depKey;
+        dependencyValues[depId] = publicResultFor(results.get(depKey)!.output);
+      }
+      childInputs.dependencies = dependencyValues;
+      if (directDeps.length === 1) {
+        const onlyId = byKey.get(directDeps[0])?.id ?? directDeps[0];
+        childInputs.upstream = dependencyValues[onlyId];
+      }
+    }
+    const childInputString = directDeps.length > 0 ? JSON.stringify(childInputs) : options.inputs;
+
     const child = await executeRun({
       file: mod.filePath,
-      inputs: options.inputs,
+      inputs: childInputString,
       timeout: options.timeout,
       verbose: options.verbose,
       quiet: true,

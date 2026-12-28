@@ -30,7 +30,7 @@
  *
  * @module convert
  */
-import { access, mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
+import { access, mkdir, readFile, readdir, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import { randomBytes } from 'node:crypto';
 import { resolve, dirname, basename, join } from 'node:path';
 import { userInfo } from 'node:os';
@@ -71,6 +71,23 @@ export interface ConvertOptions {
   verbose?: boolean;
   /** Overwrite existing output/twin files. */
   force?: boolean;
+}
+
+/** Failure entry for one file in a directory/batch conversion. */
+export interface ConvertFailure {
+  source: string;
+  error: string;
+}
+
+/** Result of converting a directory (recursive Markdown batch). */
+export interface ConvertDirectoryResult {
+  success: boolean;
+  directory: string;
+  total: number;
+  converted: number;
+  failed: number;
+  files: ConvertResult[];
+  failures: ConvertFailure[];
 }
 
 /** Result of converting one file. */
@@ -522,58 +539,55 @@ function formatValidationDiagnostic(diagnostic: { severity: string; ruleId: stri
 // Command
 // ============================================================================
 
-/** Convert a markdown file to `.mam` + `.mam.md`, validating the result first. */
-export async function convertCommand(options: ConvertOptions): Promise<ConvertResult> {
-  const spinner = options.json ? null : ora('Converting to .mam...').start();
-  try {
-    if (!options.file) throw new Error('No input file. Usage: mam convert <file> [-o out.mam]');
-    const source = resolve(options.file);
-    assertMarkdownSource(source);
-    await access(source);
-    const content = await readFile(source, 'utf-8');
-    const forced = options.type && options.type !== 'auto' ? options.type : undefined;
+/** Convert one already-resolved Markdown file (no console/spinner output). */
+async function convertOneFile(options: ConvertOptions, source: string): Promise<{ result: ConvertResult; mam: string }> {
+  assertMarkdownSource(source);
+  const content = await readFile(source, 'utf-8');
+  const forced = options.type && options.type !== 'auto' ? options.type : undefined;
 
-    const { mam, type, reasons } = convertContent(source, content, options.author, forced);
-    const output = normalizeOutputPath(options.out, source);
-    const twin = `${output}.md`;
+  const { mam, type, reasons } = convertContent(source, content, options.author, forced);
+  const output = normalizeOutputPath(options.out, source);
+  const twin = `${output}.md`;
 
-    if (!options.dryRun && !options.force) {
-      const existing: string[] = [];
-      if (await pathExists(output)) existing.push(output);
-      if (await pathExists(twin)) existing.push(twin);
-      if (existing.length > 0) {
-        throw new Error(`Refusing to overwrite existing file(s) without --force: ${existing.join(', ')}`);
-      }
+  if (!options.dryRun && !options.force) {
+    const existing: string[] = [];
+    if (await pathExists(output)) existing.push(output);
+    if (await pathExists(twin)) existing.push(twin);
+    if (existing.length > 0) {
+      throw new Error(`Refusing to overwrite existing file(s) without --force: ${existing.join(', ')}`);
     }
+  }
 
-    const validator = new MAMValidator({ quiet: true });
-    await validator.loadConfig();
-    const validation = await validator.validateContent(mam, output, {
-      file: output,
-      format: 'text',
-      level: 'schema',
-      quiet: true,
-    });
-    const errors = validation.diagnostics
-      .filter((d) => d.severity === 'error')
-      .map(formatValidationDiagnostic);
-    const warnings = validation.diagnostics
-      .filter((d) => d.severity === 'warning')
-      .map(formatValidationDiagnostic);
-    const info = validation.diagnostics.filter((d) => d.severity === 'info').length;
-    const valid = errors.length === 0;
+  const validator = new MAMValidator({ quiet: true });
+  await validator.loadConfig();
+  const validation = await validator.validateContent(mam, output, {
+    file: output,
+    format: 'text',
+    level: 'schema',
+    quiet: true,
+  });
+  const errors = validation.diagnostics
+    .filter((d) => d.severity === 'error')
+    .map(formatValidationDiagnostic);
+  const warnings = validation.diagnostics
+    .filter((d) => d.severity === 'warning')
+    .map(formatValidationDiagnostic);
+  const info = validation.diagnostics.filter((d) => d.severity === 'info').length;
+  const valid = errors.length === 0;
 
-    if (!valid) {
-      const detail = errors.slice(0, 5).join('; ');
-      throw new Error(`Converted output does not validate (${errors.length} error(s)): ${detail}`);
-    }
+  if (!valid) {
+    const detail = errors.slice(0, 5).join('; ');
+    throw new Error(`Converted output does not validate (${errors.length} error(s)): ${detail}`);
+  }
 
-    if (!options.dryRun) {
-      await writeFileAtomic(output, mam);
-      await writeFileAtomic(twin, mam);
-    }
+  if (!options.dryRun) {
+    await writeFileAtomic(output, mam);
+    await writeFileAtomic(twin, mam);
+  }
 
-    const result: ConvertResult = {
+  return {
+    mam,
+    result: {
       success: true,
       source,
       output,
@@ -586,17 +600,101 @@ export async function convertCommand(options: ConvertOptions): Promise<ConvertRe
       info,
       written: !options.dryRun,
       twinWritten: !options.dryRun,
-    };
+    },
+  };
+}
 
+const SKIP_CONVERT_DIRS = new Set(['node_modules', '.git', 'dist', 'build', '.mam-cache', '.turbo', 'coverage']);
+
+async function discoverMarkdownFiles(root: string): Promise<string[]> {
+  const files: string[] = [];
+  const walk = async (dir: string): Promise<void> => {
+    const entries = await readdir(dir, { withFileTypes: true });
+    for (const entry of entries) {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (!SKIP_CONVERT_DIRS.has(entry.name)) await walk(full);
+        continue;
+      }
+      if (!entry.isFile()) continue;
+      if (/\.mam\.md$/i.test(entry.name)) continue;
+      if (/\.(?:md|markdown)$/i.test(entry.name)) files.push(full);
+    }
+  };
+  await walk(root);
+  return files.sort();
+}
+
+async function convertDirectory(options: ConvertOptions, directory: string): Promise<ConvertDirectoryResult> {
+  if (options.out) throw new Error('--out cannot be combined with directory conversion; outputs are written beside each source.');
+  const sources = await discoverMarkdownFiles(directory);
+  if (sources.length === 0) {
+    throw new Error(`No Markdown files (.md/.markdown) found under ${directory}`);
+  }
+  const files: ConvertResult[] = [];
+  const failures: ConvertFailure[] = [];
+  for (const source of sources) {
+    try {
+      files.push((await convertOneFile(options, source)).result);
+    } catch (error) {
+      failures.push({ source, error: (error as Error).message });
+    }
+  }
+  return {
+    success: failures.length === 0,
+    directory,
+    total: sources.length,
+    converted: files.length,
+    failed: failures.length,
+    files,
+    failures,
+  };
+}
+
+/** Convert a markdown file (or recursive directory) to `.mam` + `.mam.md`. */
+export async function convertCommand(options: ConvertOptions): Promise<ConvertResult | ConvertDirectoryResult> {
+  const spinner = options.json ? null : ora('Converting to .mam...').start();
+  try {
+    if (!options.file) throw new Error('No input file. Usage: mam convert <file> [-o out.mam]');
+    const source = resolve(options.file);
+    // Reject MAM/twin extensions before touching the filesystem so a missing
+    // `.mam.md` still gets the actionable "already a MAM" explanation.
+    if (/\.mam(?:\.md)?$/i.test(source)) assertMarkdownSource(source);
+    const info = await stat(source);
+
+    if (info.isDirectory()) {
+      const result = await convertDirectory(options, source);
+      if (options.json) {
+        console.log(JSON.stringify(result, null, 2));
+      } else {
+        spinner?.succeed(chalk.green(
+          `Converted ${result.converted}/${result.total} file(s) under ${result.directory}`,
+        ));
+        for (const file of result.files) {
+          if (options.verbose) {
+            console.log(chalk.dim(`  · ${file.source} → ${file.output} (+ twin)`));
+            file.typeReasons.forEach((r) => console.log(chalk.dim(`      ${r}`)));
+          }
+          if (options.dryRun) console.log(file.output);
+        }
+        for (const failure of result.failures) {
+          console.log(chalk.red(`  ✖ ${failure.source}: ${failure.error}`));
+        }
+      }
+      return result;
+    }
+
+    const outcome = await convertOneFile(options, source);
+    const result = outcome.result;
     if (options.json) {
       console.log(JSON.stringify(result, null, 2));
     } else {
-      spinner?.succeed(chalk.green(`Converted to ${type} → ${output} (+ twin, valid, ${reasons.length} note(s))`));
-      if (options.verbose) reasons.forEach((r) => console.log(chalk.dim(`  · ${r}`)));
-      if (warnings.length > 0) {
-        warnings.forEach((w) => console.log(chalk.yellow(`  ! ${w}`)));
+      spinner?.succeed(chalk.green(`Converted to ${result.type} → ${result.output} (+ twin, valid, ${result.typeReasons.length} note(s))`));
+      if (options.verbose) result.typeReasons.forEach((r) => console.log(chalk.dim(`  · ${r}`)));
+      if (result.warnings.length > 0) {
+        result.warnings.forEach((w) => console.log(chalk.yellow(`  ! ${w}`)));
       }
-      if (options.dryRun) console.log(mam);
+      if (options.dryRun) console.log(outcome.mam);
     }
     return result;
   } catch (error) {

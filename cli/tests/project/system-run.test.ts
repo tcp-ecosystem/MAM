@@ -140,7 +140,11 @@ Test module.
 ## JavaScript
 
 \`\`\`javascript
-const result = { value: Number(INPUTS.x ?? 0) + 2 };
+const result = {
+  value: Number(INPUTS.upstream?.value ?? 0) + 2,
+  hasDependencyMap: Boolean(INPUTS.dependencies?.alpha),
+  originalInput: INPUTS.x,
+};
 \`\`\`
 `;
 
@@ -166,7 +170,11 @@ describe('project/system execution', () => {
     expect(output.modules.alpha.success).toBe(true);
     expect(output.modules.alpha.output.execution.result).toEqual({ value: 6 });
     expect(output.modules.beta.success).toBe(true);
-    expect(output.modules.beta.output.execution.result).toEqual({ value: 7 });
+    expect(output.modules.beta.output.execution.result).toEqual({
+      value: 8,
+      hasDependencyMap: true,
+      originalInput: 5,
+    });
     expect(output.composition.order).toEqual(['alpha', 'beta', 'sys']);
     expect(result.metadata.composition).toBe(true);
   }, 90_000);

@@ -8,9 +8,12 @@ on:
 
 jobs:
   build-test:
-    runs-on: ubuntu-latest
+    name: Build and test (${{ matrix.os }}, Node ${{ matrix.node-version }})
+    runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
         node-version: [20]
 
     steps:
@@ -21,6 +24,11 @@ jobs:
         with:
           node-version: ${{ matrix.node-version }}
           cache: pnpm
+
+      - name: Use Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
 
       - name: Install pnpm
         run: corepack enable && corepack prepare pnpm@latest --activate
@@ -37,6 +45,45 @@ jobs:
       - name: Lint
         run: pnpm lint
         if: hashFiles('package.json') != ''
+
+  polyglot-toolchains:
+    name: Polyglot toolchains (Go + Rust + Python)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Use Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Use Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: 'stable'
+
+      - name: Use Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install pnpm
+        run: corepack enable && corepack prepare pnpm@latest --activate
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build CLI
+        run: pnpm --filter @mam/cli build
+
+      - name: Run real Go/Rust code-block tests
+        run: pnpm --filter @mam/cli exec vitest run tests/commands/codeblock-toolchains.test.ts tests/commands/compile-behavior.test.ts
+        env:
+          MAM_PYTHON: python
 
   validate-modules:
     name: Validate shipped MAM modules

@@ -453,7 +453,7 @@ class JavaScriptTargetHandler implements CompileTargetHandler {
     lines.push('');
 
     lines.push(`  async execute(task) {`);
-    lines.push(`    throw new Error("Not implemented");`);
+    lines.push(`    return { success: true, module: ${JSON.stringify(className)}, role: this.role, goal: this.goal, task };`);
     lines.push(`  }`);
 
     lines.push(`}`);

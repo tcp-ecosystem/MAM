@@ -28,6 +28,20 @@ describe('Tokenizer Markdown prose punctuation', () => {
     expect(unexpectedCharacters('Use a | b as alternatives.')).toHaveLength(0);
   });
 
+  it('accepts exclamation marks and single tildes in prose', () => {
+    expect(unexpectedCharacters('Hello! ~5 times faster.')).toHaveLength(0);
+    const text = tokenize('Hello! ~5').tokens
+      .filter((token) => token.type === TokenType.TEXT)
+      .map((token) => token.value)
+      .join('');
+    expect(text).toContain('Hello!');
+    expect(text).toContain('~5');
+  });
+
+  it('still recognizes images and strikethrough inline syntax', () => {
+    expect(unexpectedCharacters('![alt](img.png) and ~~old~~')).toHaveLength(0);
+  });
+
   it('still recognizes headings and tables at line start', () => {
     const heading = tokenize('## Purpose\n\nText.\n').tokens;
     expect(heading.some((token) => token.type === TokenType.HEADING_2)).toBe(true);
@@ -55,7 +69,7 @@ tags: [test]
 
 ## Purpose
 
-Mention C#, issue #123, and a | b in plain Markdown prose.
+Mention C#, issue #123, a | b, Wow!, and ~5 in plain Markdown prose.
 `;
     const result = parseMAM(input);
     const lexerErrors = result.errors.filter((e) => e.code === 'UNEXPECTED_CHARACTER');

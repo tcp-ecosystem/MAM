@@ -726,8 +726,8 @@ program
 
 program
   .command('convert')
-  .description('Convert a Markdown file to a valid .mam module and byte-identical .mam.md twin')
-  .argument('<file>', 'Markdown file to convert (.md or .markdown)')
+  .description('Convert a Markdown file (or recursive directory) to a valid .mam module and byte-identical .mam.md twin')
+  .argument('<file>', 'Markdown file or directory to convert (.md or .markdown)')
   .option('-o, --out <path>', 'Output .mam path (default: <slug>.mam next to source)')
   .option('-t, --type <type>', 'Force type: agent|module|auto', 'auto')
   .option('--author <name>', 'Override frontmatter author (default: existing metadata or OS user)')
@@ -738,10 +738,31 @@ program
   .action(async (file, options) => {
     const { convertCommand } = await import('./commands/convert.js');
     try {
-      await convertCommand({ file, ...options });
+      const result = await convertCommand({ file, ...options });
+      if ('directory' in result && !result.success) process.exitCode = 1;
     } catch {
       // convertCommand already reported the failure; set exitCode instead of
       // exiting so JSON stdout flushes cleanly and no stack trace is printed.
+      process.exitCode = 1;
+    }
+  });
+
+program
+  .command('twin')
+  .description('Verify or repair byte-identical .mam / .mam.md twins')
+  .argument('<action>', 'Action: verify | fix')
+  .argument('[target]', '.mam file or directory', '.')
+  .option('--json', 'Machine-readable summary')
+  .action(async (action, target, options) => {
+    const { twinCommand } = await import('./commands/twin.js');
+    try {
+      await twinCommand({ action, target, json: options.json });
+    } catch (error) {
+      if (options.json) {
+        console.log(JSON.stringify({ success: false, error: (error as Error).message }));
+      } else {
+        console.error(chalk.red(`Twin failed: ${(error as Error).message}`));
+      }
       process.exitCode = 1;
     }
   });

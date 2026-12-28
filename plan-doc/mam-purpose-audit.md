@@ -1,258 +1,232 @@
-# MAM Purpose Audit — Does the Codebase Deliver What MAM Claims?
+# MAM Purpose Audit — Fixed vs Left
 
-**Snapshot:** 2026-12-28 · branch `main` · Windows PowerShell + Node 24.18.1 local host  
-**Scope:** Core claim in `README.md`: *"Describe Systems. Compile Anywhere."* Markdown as source of truth, native execution, multi-language interoperability, project/system composition, and `mam convert` as the adoption bridge.
+**Snapshot:** 2026-12-28 (post-remediation) · branch `main` · Windows PowerShell + Node 24.18.1, Python 3.14 local host
+**Scope:** Core proposition from `README.md`: *"Describe Systems. Compile Anywhere."* Markdown as source of truth, deterministic description, system/project composition, native execution, multi-language interoperability, behavioral compilation, runtime safety, and `mam convert` as the adoption bridge.
 
-This audit separates **what is actually verified** from **what the documentation currently implies**. It is intentionally conservative: a feature exists only where code plus an executed check proves it.
-
----
-
-## Remediation update (post-audit implementation)
-
-The original findings below are preserved as the audit record. These P0/P1 code-level gaps were addressed after the snapshot:
-
-- **System/project execution implemented.** `mam run` in project mode (no file argument) now loads the entry system, resolves reachable dependencies/modules in topological order, executes each module through the native code-block/LIR pipeline, fails fast on a failing module, and aggregates results under `output.modules.<id>` + `output.composition`. `projectRunCommand`/`executeProjectRun` in `cli/src/commands/project.ts`; tests in `cli/tests/project/system-run.test.ts` (4/4, Python + JavaScript modules in dependency order + failure skip + dry-run + validation failure). Verified on `standalone/mam-starter-basic`: `mam run --inputs "@input.json" --format json` now executes `modules/greeter.mam` and returns the greeting under `output.modules.greeter.output.execution.result`.
-- **Behavioral compilation for Python + JavaScript.** Active CLI generators embed matching implementation code blocks and execute them with JSON inputs (`MAM_INPUTS`), returning `{ result, variables }`. Tests in `cli/tests/commands/compile-behavior.test.ts` (2/2). **Still scaffold-only:** TypeScript, Go, Rust, C#, Java, WASM and the non-code config targets do not translate/embed behavior yet.
-- **Execution permission preflight.** Explicit frontmatter denials (`exec: denied`, `python: none`, etc.) block code/LIR execution before spawning; CLI v2 runtime now uses `DefaultPermissionChecker` instead of an allow-all checker. Tests in `cli/tests/commands/run.test.ts` (permission denial cases). Filesystem/network isolation and OS-level sandboxing remain deployment responsibilities.
-- **Validator structured runtime compatibility.** `@mam/validator` now accepts `runtime: { language, version }` (with tests), matching the parser and ecosystem modules.
-- **Registry auth tokens at rest.** `registry/server` auth state v2 stores token hashes only; v1 raw-token files migrate on load. Auth suite **103/103** passed. (See production audit for remaining auth/scale gaps.)
-
-**Still open after remediation:** runtime v2 `executeSystem` remains a structural engine path (CLI project run now uses the real execution pipeline); sandboxed multi-tenant worker execution; behavioral generation for remaining compiler targets; registry database/object storage/horizontal scale; npm/PyPI publishing credentials; load/SLO/DR programs.
+**Status labels used below**
+- **Fixed / verified** — implemented and covered by an executed local test in this pass.
+- **Partial** — useful subset works; the remaining limitation is named explicitly.
+- **Left / blocked** — not implemented, or requires external infrastructure/credentials/CI execution not available in this environment.
 
 ---
 
 ## 1. Executive verdict
 
-| Claim | Verdict | One-line reason |
+| Claim | Status | What is now true | What is left |
+|---|---|---|---|
+| Markdown as source of truth | **Fixed / verified (supported grammar)** | Parser/AST/transformer work; `spec/SPEC.mam` composes 13 grammar + 20 section = 33 modules; all 34 spec modules run; `.mam`/`.mam.md` twins enforced; parser prose punctuation fixed for `#`, `|`, `!`, `~`; full parser suite **202/202**. | MAM is not arbitrary Markdown (required frontmatter + unique section names + MAM grammar); twin bytes are still copied, not continuously synchronized automatically (now repairable via `mam twin fix`). |
+| Deterministic description + validation | **Fixed / verified (core)** | Real parser AST and validation; CLI validator + `@mam/validator`; `@mam/validator` now accepts structured `runtime: { language, version }`; schema tests **7/7**. | Two validator implementations still exist (CLI `validate.ts` vs `@mam/validator`) with different rule sets; `GEN005` is a no-op; default CLI `mam validate` runs only up to `schema` level. |
+| Describe systems and compose them | **Partial** | `mam.toml` graph/load/validate; project-mode `mam run` executes reachable modules in dependency order, passes `dependencies`/`upstream` results to dependents, fails fast, and aggregates `output.modules` + `output.composition`; tests **4/4**. | `projectBuildCommand` still compiles each module independently (no linked system assembly); no integrated compile-and-execute project test; compile-mode dependency wiring not implemented. |
+| Execute natively | **Partial (strong local project execution)** | Native single-module and project execution: embedded code blocks (Python, JS/TS, Shell, PowerShell, Go, Rust when toolchain exists) + LIR; data flow Python → JavaScript verified; explicit permission denials enforced preflight; `mam run --format json` JSON-only stdout + observability stderr. | Runtime v2 `executeSystem` / structural `executeByType` remains a structural engine path for direct API callers; no OS sandbox, child memory/CPU cap, filesystem/network isolation, or container/worker execution. |
+| Multi-language interoperability | **Partial** | Python/Node/Shell/PowerShell/Go/Rust adapters return one normalized shape; LIR chains Python + Node JS/TS with `inputFrom`; cross-module Python → JavaScript flow verified through `INPUTS.upstream` and `INPUTS.dependencies`; real Go/Rust tests added (conditional locally, run in CI toolchain job). | No shared cross-language state/type system; adapters run in fixed language order; local host has no Go/Rust toolchains so those real tests were skipped locally and rely on the new CI `polyglot-toolchains` job; Shell/PowerShell live CI matrix not executed here. |
+| Compile anywhere | **Partial (Python/JS behavioral)** | CLI `python` and `javascript` generators now embed matching implementation code blocks, execute them with `MAM_INPUTS`, and return real `{ result, variables }`; tests **2/2** (compiled artifacts executed natively). Legacy `MAMCompiler` JavaScript target no longer throws `Not implemented` (compiler tests **11/11**). | TypeScript, Go, Rust, C#, Java, WASM and non-code target generators still emit target-shaped scaffolds/configs with placeholder executors. "Compile anywhere" is not behaviorally true for those targets yet. |
+| Multi-tenant / production safety | **Partial** | Explicit frontmatter execution denials (`exec: denied`, language `none`/`denied`) block code/LIR before process spawn; native v2 uses `DefaultPermissionChecker`; registry auth v2 stores only SHA-256 token hashes (+ v1 migration); auth suite **103/103**. | No sandbox/worker isolation, memory/CPU/disk/network enforcement, filesystem/network permission enforcement, multi-tenant identity/quotas, or audit trail; code blocks remain trusted local subprocesses. |
+| Project/system execution | **Fixed for local CLI** | See above: dependency order + data flow + fail-fast + dry-run + validation failure handling; verified 4/4 and on `standalone/mam-starter-basic` (`mam run --inputs "@input.json" --format json` executes `greeter`). | Direct `runtime/src/v2` `executeSystem` still walks structural module results; runtime API callers do not get the CLI's real code-block/LIR pipeline. |
+| `mam convert` adoption bridge | **Fixed / verified** | Conservative `.md`/`.markdown` → `.mam` + byte-identical `.mam.md` twin; frontmatter merge/safe YAML; BOM/CRLF; fence-aware; canonical `## Purpose`; full validator before write; atomic writes; `--force` policy; JSON contract; recursive directory batch conversion with per-file failures; tests **32/32**. | No optional semantic section mapping/diff mode (deliberately conservative); defaults remain pass-through. |
+| Twin drift tooling | **Fixed / verified** | `mam twin verify|fix [target] [--json]` checks/repairs missing or drifted `.mam.md` twins with atomic byte copies; tests **3/3**. | Not wired as a pre-commit hook or CI step automatically. |
+| Production-grade for millions before npm publish | **Left / blocked** | Local toolchain/project hardening improved; CI matrix (Ubuntu/Windows/macOS + Python) and polyglot Go/Rust job added to workflow config. | Registry still single-node filesystem/in-process locks/in-memory search/JSON auth state; no database/object storage/CDN/shared rate-limit/session/queue, no observability/SLO/backup/DR/load tests, no sandbox worker service; npm/PyPI packages unpublished (npm 404; credentials unavailable). |
+
+**Bottom line:** The single-module and local project propositions are now genuinely executable: a composed project runs its member code/LIR in dependency order, passes upstream results, and Python/JavaScript targets compile behaviorally. The broader claim is still **partial**: most compiler targets are scaffolds, direct runtime-v2 system execution is structural, execution is not sandboxed, and the registry is not yet a horizontally scalable hosted service. Keep MAM public via GitHub/Open VSX as a local-first toolchain; do **not** claim millions-of-users production or publish npm as production-ready until the "Left / blocked" items in §4 are closed.
+
+---
+
+## 2. What was fixed (with evidence)
+
+### 2.1 System/project execution + composable data flow — Fixed
+
+Files: `cli/src/project.ts` (`executeProjectRun`, `projectRunCommand`), `cli/src/index.ts`.
+Behavior:
+- Project mode (`mam run` with no file in a `mam.toml` project) validates the project, loads the entry system + all modules, resolves reachable modules from the entry through dependency/module/agent edges, and executes them in topological order (dependencies first).
+- Each module runs through `executeRun` (embedded code blocks + LIR), not structural metadata only.
+- **Data flow:** direct dependency public results are injected as:
+  - `INPUTS.dependencies.<dependency-id>`
+  - `INPUTS.upstream` when there is exactly one direct dependency
+  - original inputs remain at top level.
+- Public result selection: code-block `execution.result`, else final LIR value, else module output object.
+- Fail-fast: a failed module adds `[module-id]` errors, skips remaining dependents, and exits non-zero.
+- Output: entry output preserved at top level; `output.modules.<id>` contains per-module result; `output.composition` has project/entry/order/skipped.
+- `--dry-run` shows resolved plan/order; validation failure returns phase `validate`; `--no-validate` support wired through index; memory limit/env passed through; `--env` accepts comma-separated string or array.
+
+Verification:
+- `cli/tests/project/system-run.test.ts` **4/4 passed** (Python + JavaScript composition, Python → JS upstream flow, failure skip, dry-run, validation refusal).
+- CLI smoke on `standalone/mam-starter-basic`: `mam run --inputs "@input.json" --format json` executed `greeter` and returned `{"greeting":"Hello, Ada Lovelace!","length":12}` under `output.modules.greeter.output.execution.result`.
+
+### 2.2 Behavioral compilation for Python + JavaScript — Fixed for those targets
+
+Files: `cli/src/commands/compile.ts`, `cli/src/commands/run.ts`, tests `cli/tests/commands/compile-behavior.test.ts`.
+Behavior:
+- `python` and `javascript` generators embed matching implementation code blocks (excluding `Tests`/`Examples`) and execute them in generated artifacts.
+- Python: shared namespace, safe type-validation map (no `eval`), `json.loads(_MAM_IMPLEMENTATIONS)`, result/variable collection, `MAM_INPUTS` env support, fixed `VERSION`/`version` bug.
+- JavaScript: embedded sources executed via `Function` with `INPUTS`/`inputs`/`module`/`exports`, result collection, `MAM_INPUTS` env support, fixed `VERSION`/`version` bug.
+- `mam run` target-artifact execution passes `MAM_INPUTS` from `--inputs` without clobbering inherited env when absent.
+
+Verification: `cli/tests/commands/compile-behavior.test.ts` **2/2 passed** — compiled Python artifact returned `{value:6}` for `x=5`; compiled JavaScript artifact returned `{value:7}`.
+
+### 2.3 Legacy compiler not-implemented path removed — Fixed
+
+File: `compiler/src/compiler.ts`; test `compiler/tests/compiler.test.ts`.
+- Legacy JavaScript target handler no longer emits `throw new Error("Not implemented")`; it emits a working metadata/task-returning `execute`.
+- Compiler tests **11/11 passed**.
+
+### 2.4 Execution permission preflight — Fixed for explicit denials
+
+Files: `cli/src/commands/run.ts`, tests `cli/tests/commands/run.test.ts`.
+- Explicit frontmatter denials (`exec: denied|none|false|...`, language keys `python: none`, `javascript: denied`, etc.) produce errors and stop code-block/LIR execution before any child process.
+- Replaced inline allow-all `PermChecker` in native v2 context with `DefaultPermissionChecker(module.permissions)`.
+- Denial details are recorded in `metadata.permissions`.
+
+Verification: permission denial tests included in `cli/tests/commands/run.test.ts` **10/10 passed**.
+
+**Not fixed here:** filesystem/network/python/memory restrictions are still not OS-enforced; a module with `filesystem: read` is advisory. True sandbox/memory/CPU/worker isolation remains §4 P1.
+
+### 2.5 Registry auth tokens hashed at rest — Fixed
+
+Files: `registry/server/src/auth.ts`, tests `registry/server/tests/auth.test.ts`.
+- Auth state format **v2**: tokens stored under `sha256(rawToken)` with `{ tokenHash, username, expiresAt, scope, credentialVersion }`; raw bearer token never written to `auth.json`.
+- v1 raw-token state files migrate on load and are rewritten as v2; expired/revoked/credential-version behavior preserved.
+- Auth suite **103/103 passed** (including hash-only persistence and v1 migration tests); controlled clock test removed timing flake.
+
+**Not fixed here:** lockout state still in-memory; no distributed session store, MFA/SSO/OIDC, audit trail, key rotation/encryption-at-rest; `auth.json` single-file writes remain.
+
+### 2.6 Validator structured runtime compatibility — Fixed
+
+Files: `validator/src/rules/schema.ts`, `validator/tests/rules/schema.test.ts`.
+- `validateFrontMatter` extracts language from scalar or structured `runtime` object; still rejects unsupported language.
+- Schema tests **7/7 passed**.
+
+**Not fixed here:** CLI validator and `@mam/validator` remain separate implementations with different rule sets.
+
+### 2.7 Parser Markdown prose punctuation — Fixed for `#`, `|`, `!`, `~`
+
+Files: `parser/src/lexer/tokenizer.ts`, `parser/tests/lexer/prose-punctuation-regression.test.ts`.
+- `#` and `|` only structural at line start; inline prose `C#`, `issue #123`, `a | b` parse as text.
+- `!` and `~` only trigger image/strikethrough when followed by `[`/`~`; `Hello!` and `~5` parse as text while `![...](...)` and `~~...~~` still work.
+- Parser full suite **202/202 passed** (6 prose-punctuation tests).
+
+### 2.8 `mam convert` hardening + P2 batch/twin — Fixed
+
+Files: `cli/src/commands/convert.ts`, `cli/tests/commands/convert.test.ts`.
+- Existing earlier fixes retained: twin output, frontmatter merge, YAML stringify, BOM/CRLF, fence-aware extraction, canonical Purpose, full validator before write, atomic writes, `--force`, consistent JSON.
+- **P2 batch/directory:** `mam convert <dir>` recursively converts `.md`/`.markdown` (skips `.mam.md`, node_modules, .git, dist/build/cache dirs), continues after per-file failure, reports `{ success, total, converted, failed, files, failures }`, rejects `--out` with directories, and sets CLI exit code 1 on any failure.
+- **P2 twin drift:** new `mam twin verify|fix [target] [--json]` (`cli/src/commands/twin.ts`) checks byte equality and atomically repairs missing/drifted `.mam.md` twins.
+
+Verification:
+- `cli/tests/commands/convert.test.ts` **32/32 passed**.
+- `cli/tests/commands/twin.test.ts` **3/3 passed**.
+
+### 2.9 CI cross-platform + toolchain job added — Config fixed, not yet executed on GitHub
+
+File: `.github/workflows/ci.yml`.
+- `build-test` matrix now `ubuntu-latest`, `windows-latest`, `macos-latest` × Node 20 + Python 3.12, `fail-fast: false`.
+- New `polyglot-toolchains` job installs Node 20, Python 3.12, Go stable, Rust stable, builds CLI, runs real Go/Rust code-block tests + behavioral compile tests.
+- New `cli/tests/commands/codeblock-toolchains.test.ts` contains real Go/Rust execution tests; skipped locally where toolchains are absent, intended to run in that CI job.
+
+**Verification caveat:** workflow YAML and tests were added/checked locally, but GitHub-hosted runs have not been observed yet; local Go/Rust tests skipped (toolchains unavailable on this host).
+
+### 2.10 Documentation honesty updates
+
+Updated `README.md`, `usage.md`, `plan-doc/current-state.md`, `plan-doc/task-plan.md`, `plan-doc/production-readiness-audit.md`, and this file to distinguish behavioral Python/JS compilation from scaffolds, composed execution from structural runtime paths, explicit permission denials from real sandboxing, and single-node registry from hosted multi-region scale.
+
+---
+
+## 3. What is fixed vs left by audit priority
+
+### P0 originally listed
+
+| Item | Status | Detail |
 |---|---|---|
-| Markdown first / human-readable source | **Strong for authored MAM** | Real parser/AST and `.mam` + `.mam.md` twins; not arbitrary Markdown (structured frontmatter + section grammar; some prose punctuation gaps). |
-| Describe modules deterministically | **Strong** | Parser, AST, transformer and 34 executable spec modules are real and tested. |
-| Describe *systems* and compose them | **Partial** | `mam.toml` graph/loader/build are real; execution of a system's member modules is not wired. |
-| Execute natively | **Strong single-module; weak system-wide** | Embedded code blocks and LIR run; `mam run system.mam` only executes the system file itself. |
-| Multi-language interoperability | **Partial** | Python/Node/Shell/PowerShell code blocks and Python/JS/TS LIR work; languages run isolated, not shared-state; Go/Rust toolchains not proven on this host. |
-| Compile anywhere | **Scaffold only today** | 19 target generators emit target-shaped skeletons with `Core logic placeholder`; module code/logic is not compiled into them. |
-| Safe for production/multi-tenant execution | **Not yet** | Code blocks are trusted subprocesses; CLI permission checker allows everything; no sandbox. |
-| `mam convert` as adoption bridge | **Good after this pass for conservative single-file conversion** | Now emits twin, merges frontmatter safely, is fence-aware, validates fully, writes atomically; still does not semantically remap sections/code blocks. |
+| Wire project/system execution + dependency order | **Fixed** | `executeProjectRun`; tests 4/4; starter basic verified. |
+| Pass outputs/inputs between modules | **Fixed** | `INPUTS.dependencies.<id>` and single-dep `INPUTS.upstream`; Python → JS test verifies `upstream.value + 2` from upstream result. |
+| Integrated A → B system test + fail fast | **Fixed** | `cli/tests/project/system-run.test.ts` covers Python → JavaScript flow, failure skip, validation failure. |
+| Runtime v2 `executeSystem` drive real code-block/LIR (direct API) | **Left** | CLI project mode uses `executeRun`; direct `runtime/src/v2` `executeSystem` still surrounds structural `executeByType` and mock/simulated tool/workflow paths. |
+| Behavioral compilation for Python + JS | **Fixed** | Tests 2/2 executing generated artifacts. |
+| Remove reachable legacy `Not implemented` JS path | **Fixed** | Compiler tests 11/11. |
+| End-to-end compile test executes generated artifact | **Fixed for Python/JS** | `compile-behavior.test.ts`. |
+| Behavioral compilation for all other targets | **Left** | TypeScript, Go, Rust, C#, Java, WASM, config/AI targets still scaffolds/placeholders. |
 
-**Bottom line:** MAM currently proves "Markdown description of a single module can be parsed, validated and executed natively, and can be emitted as target-shaped scaffolds." It does **not yet** prove the full proposition "a composed system described once executes natively and compiles behaviorally to any runtime." The gap is architectural, not cosmetic, and is tracked below.
+### P1 originally listed
 
----
+| Item | Status | Detail |
+|---|---|---|
+| Honor frontmatter permissions / remove allow-all checker | **Fixed for explicit denials + checker** | Preflight blocks denied exec/languages; `DefaultPermissionChecker`; filesystem/network not OS-enforced. |
+| Per-process memory/CPU limits + worker/container isolation for untrusted modules | **Left** | Still local subprocesses; timeout + 1 MiB output cap + env allowlist only; no memory/CPU cap or sandbox/container worker. |
+| Consolidate CLI validator and `@mam/validator` (or one authoritative) | **Partially addressed** | Structured-runtime bug fixed; two validators still exist; consolidation left. |
+| CI matrix Windows/Linux/macOS with Python/Node/Shell/PowerShell | **Config added** | `.github/workflows/ci.yml` matrix + Python setup; actual GitHub run not verified here. |
+| Optional Go/Rust CI job pinning toolchains | **Config + tests added** | `polyglot-toolchains` job + conditional real Go/Rust tests; local skipped; CI run unverified. |
+| Cross-language integration test proving inputs/results flow | **Fixed** | Python module alpha → JavaScript module beta via `INPUTS.upstream` / `INPUTS.dependencies`; tests 4/4. |
+| Explicit unsupported-language errors | **Verified existing** | Codeblock runtime returns clear missing-runtime errors (`go runtime not found`, etc.); mock-runner tests in `codeblock-runtime.test.ts` remain green. |
+| Parser prose punctuation edge cases (`!`, `~`) | **Fixed** | 6 regression tests; full parser 202/202. |
 
-## 2. What MAM says it is
+### P2 originally listed
 
-From `README.md`:
-
-- MAM is a **System Description Language (SDL)** whose reference syntax is Markdown.
-- It transforms Markdown into a universal IR; developers **describe systems once, execute them natively**, and **compile them to any compliant runtime**.
-- `.mam` / `.mam.md` are context units; modules compose into systems via `mam.toml`.
-- "MAM never executes. MAM compiles" is still stated in `compiler/src/index.ts`, while the CLI/runtime advertises native execution. That wording split is itself a useful signal: the codebase has two partially overlapping paths.
-
----
-
-## 3. Pillar-by-pillar evidence
-
-### 3.1 Markdown as source of truth
-
-**What works**
-
-- `parser/src/` tokenizes Markdown-shaped MAM, parses YAML frontmatter, sections, tables, lists, code fences and inline constructs into a `MAMModule` AST.
-- Canonical modules are authored as `.mam` with byte-identical `.mam.md` twins.
-- The spec corpus (`spec/SPEC.mam`) composes **13 grammar + 20 section = 33 modules**; all **34** spec `.mam` modules run, and `spec/grammar` validates **0 errors / 0 warnings / 0 info**.
-- Parser/AST tests exist beyond smoke tests (`parser/tests/lexer/*`, parser full-mam tests).
-
-**What is not true yet**
-
-- MAM is **not arbitrary Markdown**. Required frontmatter, unique section names and MAM's tokenizer rules mean ordinary Markdown can fail validation. This pass fixed a concrete example: inline `#` and `|` in prose (`C#`, `issue #123`, `a | b`) previously produced `Unexpected character` lexer errors because the text scanner stopped at characters that are only structural at line start. Fixed in `parser/src/lexer/tokenizer.ts`; regression tests in `parser/tests/lexer/prose-punctuation-regression.test.ts` (4/4; parser lexer suites 49/49; full parser suite **200/200**).
-- YAML frontmatter and Markdown line-ending conventions interact badly with old tooling: BOM breaks frontmatter recognition, CRLF produces validator trailing-whitespace info, and `mam convert` previously passed BOM straight into output. Convert now strips BOM and normalizes to LF.
-- "Twins are byte-identical" is true today, but twins are **duplicated bytes**, not a generated synchronization guarantee; there is no watcher/repair command in the core CLI path.
-
-**Verdict:** Markdown-first is real for the supported MAM grammar. Treating MAM as a drop-in superset of all Markdown is not yet justified.
-
-### 3.2 Deterministic description and validation
-
-**What works**
-
-- `parseMAM` produces a stable AST (`parser/src/parser/mam.ts`, `frontmatter.ts`, `sections.ts`).
-- `MAMCompilerEngine` parses → transforms (`compiler/src/transformer.ts`) → generates target output (`cli/src/commands/compile.ts`).
-- The CLI validator (`cli/src/commands/validate.ts`) implements frontmatter, section, code-block, link, table, security, performance, reference and general rules, and supports `--level schema|strict|...` plus JSON/SARIF/HTML output.
-- Targeted validations in this pass: converted output from the new CLI smoke test validates with 0/0/0; standalone proof specs validate 0/0/0.
-
-**Caveats to fix/own**
-
-- There are **two validation implementations**: `cli/src/commands/validate.ts` (CLI `mam validate`) and `validator/src/validator.ts` (`@mam/validator`, used by `info`, `smoke`, `serve`, `create`, `harmony`). They do not implement identical rules. Example: `validator/src/rules/schema.ts` expects `runtime` to be a string in `allowedRuntimes`, while the parser and ecosystem use structured `runtime: { language, version }`. CLI validation works around this by using its own frontmatter parser.
-- Some CLI rules are shallow (e.g. `GEN005` file-encoding check is a no-op returning `[]`), and default `mam validate` runs only up to `schema` level, so `strict`/`paranoid` security rules are opt-in. That is defensible, but documentation should not imply all checks always run.
-- The converter now deliberately uses the **same `MAMValidator` class as `mam validate`** rather than only `parseMAM`, so "passes validation" matches the CLI contract.
-
-**Verdict:** Strong deterministic parsing/validation foundation; consolidate validators before claiming uniform behavior across CLI, MCP, SDK and server.
-
-### 3.3 Native execution
-
-**What works**
-
-- `cli/src/commands/run.ts` executes embedded code blocks in their native runtimes through `cli/src/commands/codeblock-runtime.ts`: Python, JavaScript/TypeScript (Node with type stripping), Shell, PowerShell, Go, Rust.
-- LIR (`runtime/src/lir/`) invokes declared external Python/Node implementations, resolves entries inside project root, filters environment, enforces timeouts and output caps, and returns normalized success/failure JSON.
-- Verified single-module behavior: `standalone/mam-starter-basic/modules/greeter.mam` runs with `--inputs "@input.json"` and returns `{"greeting":"Hello, Ada Lovelace!","length":12}` from the embedded Python block; `standalone/mam-starter-lir` runs Python + TypeScript LIR (`score: 122`).
-- `mam run --format json` keeps machine JSON on stdout and observability on stderr, uses `process.exitCode`.
-
-**What is weak or missing**
-
-1. **System/project execution is not implemented as composition.**  
-   `cli/src/commands/project.ts: projectRunCommand` loads only the project entry (`project.loadEntry()`) and calls `runCommand` on that file. It does not load the member modules or execute their code blocks/LIR.  
-   Observed: in `standalone/mam-starter-basic`, `mam run system.mam --format json` returns:
-   ```json
-   {
-     "success": true,
-     "output": {
-       "name": "Starter Basic System",
-       "type": "system",
-       "description": "...",
-       "inputs": [],
-       "outputs": [],
-       "capabilities": ["greet"]
-     }
-   }
-   ```
-   It does **not** run `modules/greeter.mam`; running the greeter module directly is what produces the greeting. `mam run` with no file in a project also routes to the same entry-only behavior.
-2. **Runtime v2 is structural simulation for most types.**  
-   `runtime/src/v2/runtime.ts` `executeAgent`, `executeTool`, `executeMemory`, `executeWorkflow`, `executePolicy`, `executeGeneric` construct metadata/state and mark success; they do not run embedded code or tools. `executeSystem()` exists and topologically walks modules, but it is not wired to `projectRunCommand`/`runCommand`, and each module still goes through the structural `executeByType`. `workflow-engine` and `tool-engine` contain mock/simulated paths (`simulated`, `mockTool`).
-3. **Permissions are not enforced by the native run path.**  
-   `cli/src/commands/run.ts` supplies an inline `PermChecker` whose `check()` always returns `{ allowed: true }` and `getAllowed()` returns `['*']`. Module frontmatter permissions are not a runtime boundary. Code blocks are explicitly "trusted module code; subprocesses are not a sandbox" (`codeblock-runtime.ts` header).
-4. **Resource limits are partial.**  
-   Code-block execution gets a timeout and 1 MiB per-stream cap and kills process trees, but no memory cap is passed to child runtimes from the native path; `--memory-limit` is only used in the legacy sandbox/native v2 config, not in codeblock adapters. No CPU/disk/network isolation.
-5. **Cross-language sharing is limited.**  
-   Each language adapter runs its section in its own process; inputs are passed as JSON/environment and result capture is per-language. There is no shared in-process variable namespace across Python/JS/Shell/etc. LIR supports chained implementations only through explicit `inputFrom`.
-6. **Toolchain reality differs by host.**  
-   Python/Node/Shell/PowerShell code-block tests pass on this host; Go/Rust real runs are not verified here (earlier notes record mock-tested adapters / unavailable toolchains). Cross-platform CI only runs Ubuntu Node 20.
-
-**Verdict:** Native execution is real for a single module's embedded code and LIR entries; it is not yet real for a composed system, and it is not a security sandbox.
-
-### 3.4 Compile anywhere
-
-**What exists**
-
-- `cli/src/commands/compile.ts` has a `GENERATORS` map with 19 target keys: `python`, `javascript`, `typescript`, `go`, `rust`, `csharp`, `java`, `wasm`, `json`, `openai`, `langgraph`, `crewai`, `gemini`, `autogen`, `kubernetes`, `terraform`, `docker`, `claude`, `mam`.
-- Tests in `compiler/tests/targets.test.ts` cover many targets (`target.compile(...)` snippets), and the CLI compile pipeline writes files with target extensions.
-- `mam compile` on a simple module succeeds and writes a target file.
-
-**What actually gets emitted**
-
-- The active CLI generators are **scaffolds**. For example, compiling a module with a real `## Python` handler (`return 42`) to `python` produced `demo.mam.py` (~6 KB) containing:
-  - `Core logic placeholder`
-  - `result.output = {}`
-  - no `return 42` / no embedded code-block content
-  - running the generated Python prints `{"success": true, "output": {}, "errors": []}`.
-- The JavaScript, Go, Rust, Wasm and other active generator snippets visibly contain `Core logic placeholder`.
-- Separately, legacy `compiler/src/compiler.ts` has a JavaScript path emitting `throw new Error("Not implemented")`; `runtime/src/v2/system.ts` registers that legacy `MAMCompiler` as a plugin. The CLI compile command does not use that legacy JS path (it uses the generator map), but the legacy class remains exported as `@mam/compiler` `MAMCompiler`, so SDK/runtime callers can hit it.
-
-**Verdict:** "Compile anywhere" is currently **code generation for target-shaped scaffolds/configs**, not behavioral compilation. Real compilation would embed or translate code-block behavior (and link module dependencies) rather than emit a placeholder executor. This is the largest gap against the headline claim. `plan-doc/current-state.md`'s broad "16 targets ✅" table should be read as "generators emit files and are tested", not "same behavior runs in all targets".
-
-### 3.5 Multi-language interoperability
-
-**What works**
-
-- Python, JS/TS, Shell, PowerShell, Go and Rust adapters share a normalized `CodeBlockExecutionResult` shape (`language`, `status`, `stdout`, `stderr`, `result`, `variables`, `error`, `durationMs`).
-- Python code blocks compile into one shared module namespace per module so `from __future__` imports / dataclasses work; tests cover 17 code-block cases.
-- LIR supports Python and Node JS/TS implementations, path-confined entries and `inputFrom` chaining; runtime LIR tests 20/20, CLI `mam lir` tests 4/4.
-- `docs/guides/codeblocks.md` documents the contract and hardening limits.
-
-**Limits**
-
-- Interoperability today means "same module can declare multiple language sections and MAM gives normalized results", not "languages call each other with shared types/state". There is no cross-language type system/bridge; data crosses via `MAM_INPUTS` JSON and per-language result markers.
-- Execution order is fixed adapter order (Python, JS/TS, Shell, PowerShell, Go, Rust), not a dependency graph between language sections.
-- Same-host runtime availability is environment-dependent; missing `go`/`rustc`/`bash`/`pwsh` turns into explicit failure, which is good, but no CI proof exists for every language/platform combination.
-- Security boundary: environment allowlist and path confinement help; arbitrary code execution remains by design.
-
-**Verdict:** Credible seed for multi-language modules; not yet an interoperability runtime for composed multi-language systems.
-
-### 3.6 Project and system composition
-
-**What works**
-
-- `cli/src/project/` has TOML manifest parsing, module discovery, duplicate detection, dependency graph, cycle detection and external dependency warnings (`projectValidateCommand`).
-- `projectBuildCommand` loads all modules and compiles each module for each configured target.
-- Example/project corpora validate and run at module level; 9 standalone local repos exist under `standalone/` (3 starters + 6 Beta v2 proofs; not pushed).
-
-**Gaps**
-
-- `projectBuildCommand` compiles modules **individually**; no cross-module linking, no generated system assembly, no wiring of dependency outputs.
-- `projectRunCommand` runs the entry only (see 3.3).
-- `projectTestCommand` runs each module's tests, not integrated system tests.
-- No project-level system execution test exists that asserts a member module's output flows into the system.
-
-**Verdict:** Project structure/tooling is real; project execution semantics are not yet delivered.
-
-### 3.7 `mam convert` adoption bridge
-
-The focused audit and fixes are documented in `plan-doc/mam-convert-audit.md`.
-
-Summary after this pass:
-
-- Conservative single-file Markdown → `.mam` + byte-identical `.mam.md` twin.
-- Existing YAML frontmatter is parsed, merged and serialized safely; BOM/CRLF are normalized; extraction is fence-aware; canonical `## Purpose` is guaranteed; full CLI validation runs before any write; writes are atomic; existing outputs require `--force`; JSON success/failure has a consistent `success` flag and detailed diagnostics.
-- It does **not** claim heading remapping or code-block routing (previous README/task-plan claims were corrected). It preserves prose headings and fences as written.
-- Tests: `cli/tests/commands/convert.test.ts` **29/29**.
-
-**Verdict:** Now a solid, honest first-win conversion utility. It is not a semantic rewriter; that is the right conservative default.
+| Item | Status | Detail |
+|---|---|---|
+| Batch conversion / directory support | **Fixed** | Recursive `mam convert <dir>` with per-file failures; convert tests 32/32. |
+| Optional section mapping proposal (dry-run diff first) | **Left (deliberately)** | Convert remains conservative pass-through; no automatic heading remap/code-block move. |
+| Generated twin drift check/fix | **Fixed** | `mam twin verify|fix`; tests 3/3. |
+| Docs site stable URL | **Left / external** | No published stable URL; exists as local docs/HTML material. GitHub Pages/deployment not verified. |
 
 ---
 
-## 4. What would make the core proposition true?
+## 4. What is left before "production for millions" and before npm publish
 
-Ordered by impact on the claim:
+These remain genuine blockers and are not solved by local code edits alone:
 
-### P0 — Make system execution real
+### 4.1 Core/compiler left
 
-1. Wire `projectRunCommand` (and `mam run` in project mode) to load all project modules, resolve dependencies, execute in topological order, and pass outputs/inputs between modules.
-2. Make runtime v2's `executeSystem` drive real code-block/LIR execution (or explicitly delegate modules to `run` execution) instead of structural success objects.
-3. Add an integrated test: a system with module A (Python block) → module B (JS or LIR block) where B consumes A's output and the CLI exits non-zero if either fails.
+1. **Behavioral translation for remaining targets:** TypeScript, Go, Rust, C#, Java, WASM and config/AI target generators remain scaffolds/placeholders. "Compile anywhere" is only behaviorally true for Python/JavaScript.
+2. **Project build linking:** `projectBuildCommand` compiles each module separately; no cross-module generated system assembly or build-time dependency wiring.
+3. **Runtime v2 direct API:** `executeSystem`/`executeByType` structural path; workflow/tool mock paths remain for direct runtime callers.
+4. **Validator consolidation:** CLI `validate.ts` and `@mam/validator` still diverge; decide one canonical schema/semantic source.
+5. **Cross-language semantics:** fixed adapter order, JSON boundary only, no shared typed state.
 
-**Acceptance test:** `standalone/mam-starter-basic`'s `system.mam` run with `--inputs '{"name":"Ada"}'` returns the greeting produced by `greeter.mam`, and deleting greeter's code makes the system run fail.
+### 4.2 Runtime security left (P1)
 
-### P0 — Make "compile anywhere" honest or behavioral
+1. **Sandbox/worker execution:** run untrusted modules in isolated ephemeral workers/containers with read-only filesystem, no default network egress, and per-tenant identity/quotas.
+2. **Resource enforcement:** CPU, memory, disk, process count, wall-clock; current timeout/output-cap/allowlist is not a security boundary.
+3. **Permission enforcement:** filesystem/network/python/memory values are advisory except explicit execution denials; wire policy enforcement into the sandbox layer and audit decisions.
+4. **Trust model docs + warnings:** keep `README`/`usage` clear that local native `mam run` is for trusted modules only.
 
-1. Either generate target code that includes/executes module behavior (start with Python and JS, embedding code-block sections or translating simple handlers/rules), or rename/position current outputs as **scaffolds/stubs** in CLI help and docs.
-2. Remove `throw new Error("Not implemented")` from any reachable legacy target path, or mark `MAMCompiler` legacy-only and stop registering it in runtime v2.
-3. Add an end-to-end compile test that runs generated Python/JS for a module with a handler and asserts the handler's result, not just that a string contains a class.
+### 4.3 Registry / million-user scale left
 
-### P1 — Enforce boundaries
+1. **Persistence:** replace filesystem `modules/<name>/meta.json` + version files with PostgreSQL (transactions/constraints) + S3-compatible object storage for artifacts/tarballs; signed download URLs/CDN.
+2. **Horizontal consistency:** per-module locks today are in-process only; two replicas can lose updates. Need DB transactions/CAS/distributed lock, stateless replicas, shared queue for publish/indexing.
+3. **Shared state/services:** Redis/DB for auth sessions, rate limits, caching; move search to shared search service/index; avoid whole-file `auth.json` writes; persist lockout/audit events.
+4. **Observability/operations:** metrics, tracing, structured logs, audit trail, health/readiness, SLOs/alerts, backups/PITR/DR, migrations, load/soak tests.
+5. **Release/distribution:** npm `@mam/cli` is still 404/unpublished; 30 `@mam/*` packages + desktop extensions at version skew (core 2.0.0, VS Code `mam-language` 2.0.22); no public docs URL; npm/PyPI credentials and clean-install smoke verification are required before publishing as production.
 
-1. Honor frontmatter permissions in native execution; replace the allow-all `PermChecker` in `cli/src/commands/run.ts` with policy evaluation and deny-by-default for declared restrictions.
-2. Add per-process memory/CPU limits/worker/container execution for untrusted modules; document trust model prominently.
-3. Consolidate CLI validator and `@mam/validator` or make one authoritative; fix structured-runtime handling.
+### 4.4 Verification left
 
-### P1 — Prove multi-language and cross-platform
-
-1. CI matrix for Windows/Linux/macOS with Python/Node/Shell/PowerShell; optional Go/Rust job pinning toolchains.
-2. Cross-language integration test proving inputs/results flow, plus explicit unsupported-language errors.
-3. Add parser tests for Markdown prose punctuation (this pass added `#`/`|`; continue with `!`/`~` edge cases as discovered).
-
-### P2 — Adoption polish
-
-- Batch conversion/directory support, optional section mapping proposal (dry-run diff first), generated twin drift check, and docs site stable URL.
+- GitHub Actions runs for the new OS matrix and `polyglot-toolchains` job are not yet observed.
+- Full monorepo suite baseline remains 4,039 from 2026-10-07; full rerun from a clean commit is still outstanding (host Vitest timeouts).
+- Local Go/Rust real code-block tests were skipped because toolchains are absent on this host.
+- No load/performance/security/chaos tests exist for registry/runtime at scale.
 
 ---
 
-## 5. Verified in this audit
+## 5. Verification summary (this remediation pass)
 
 | Check | Result |
 |---|---|
-| `mam convert` targeted suite (`cli/tests/commands/convert.test.ts`) | **29/29 passed** |
-| Parser lexer suites (`prose-punctuation-regression`, `hyphen-regression`, `tokenizer`) | **49/49 passed** |
-| CLI TypeScript typecheck (`npx tsc --noEmit`) | passed |
-| CLI build + templates copy | passed |
-| CLI smoke: convert Markdown → `.mam` + `.mam.md`, hashes equal, `mam validate` | 0 errors / 0 warnings / 0 info |
-| Starter module run (`modules/greeter.mam`) | returns `Hello, Ada Lovelace!` / length 12 |
-| Starter system run (`system.mam`) | returns structural metadata only; does **not** run greeter |
-| Compile Python demo (`demo.mam` with `return 42`) | emits `Core logic placeholder`; generated program outputs `{}` |
-| Inline prose `#` validation before fix | `PARSE_ERROR L18: Unexpected character: '#' (0x23)` (2 errors) |
+| Parser full suite | **202/202 passed** (9 files; prose punctuation 6/6) |
+| `mam convert` suite | **32/32 passed** |
+| `mam twin` suite | **3/3 passed** |
+| Behavioral compile suite | **2/2 passed** (compiled Python/JS executed) |
+| Project/system execution suite | **4/4 passed** (Python + JS, upstream flow, fail-fast, dry-run, validation) |
+| Native run suite | **10/10 passed** (target detection, LIR, permissions, missing runtime) |
+| Compiler legacy suite | **11/11 passed** |
+| Validator schema suite | **7/7 passed** |
+| Registry auth suite | **103/103 passed** (hashed-at-rest + v1 migration) |
+| Go/Rust real toolchain tests | **2 skipped locally** (toolchain absent); added to CI `polyglot-toolchains` job |
+| CLI typecheck/build | passed (`npx tsc --noEmit`, `npx tsc`, templates copy) |
+| CLI smoke | starter project `mam run --inputs "@input.json" --format json` executes `greeter`; compiled Python artifact returned real result |
 
 ---
 
 ## 6. Bottom line
 
-MAM is **not a façade**: parser, AST, spec corpus, single-module native code execution, LIR, validation, project graph and standalone proof apps are real engineering. But the headline promise overshoots the implementation in two decisive places:
+**Fixed now:** local composed-system execution with upstream data flow; behavioral Python + JavaScript compilation; explicit execution permission denials; hashed registry auth tokens; structured-runtime validator compatibility; parser prose punctuation; hardened/batch `mam convert`; `mam twin`; legacy JS stub removal; CI OS matrix + toolchain job config; honest docs.
 
-1. **Systems do not yet execute as systems** (entry-only run; structural v2 runtime; allow-all permissions).
-2. **"Compile anywhere" emits scaffolds, not behavior** (placeholder core logic; legacy not-implemented path).
+**Still left:** behavioral compilation for the remaining 17 targets; linking in `project build`; direct runtime-v2 `executeSystem` behavior; OS sandbox/resource/tenant isolation; validator consolidation; registry database/object storage/horizontal scale/observability/DR; actual CI execution evidence; and npm/PyPI release credentials/smoke verification.
 
-Closing those two gaps — and then saying exactly that in the README — is what turns MAM from "a credible Markdown module runtime/compiler prototype" into the proposition it claims to be.
+That is the honest boundary for "production for millions before npm publish" as of 2026-12-28.

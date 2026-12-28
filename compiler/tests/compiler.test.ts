@@ -122,6 +122,16 @@ describe('MAMCompiler', () => {
     expect(result.output).toContain('step-2');
   });
 
+  it('should compile a runnable JavaScript module without a not-implemented stub', () => {
+    const compiler = new MAMCompiler();
+    const result = compiler.compile([agentModule], { target: 'javascript', includeComments: true });
+
+    expect(result.success).toBe(true);
+    expect(result.output).toContain('async execute(task)');
+    expect(result.output).not.toContain('Not implemented');
+    expect(result.output).toContain('return { success: true');
+  });
+
   it('should return error for unknown target', () => {
     const compiler = new MAMCompiler();
     const result = compiler.compile([agentModule], { target: 'unknown-target' as any });

@@ -223,6 +223,9 @@ mam convert AGENTS.md         # -> agents.mam + agents.mam.md, inferred agent ty
 mam convert CLAUDE.md -o agent.mam   # -> agent.mam + agent.mam.md
 mam convert AGENTS.md --dry-run      # validate and print without writing
 mam convert AGENTS.md --force        # overwrite existing output/twin
+mam convert docs/                    # recursive Markdown directory batch
+mam twin verify .                    # check .mam/.mam.md byte equality
+mam twin fix .                       # repair missing/drifted twins
 ```
 
 `mam convert` is deliberately conservative: it preserves your Markdown prose

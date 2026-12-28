@@ -1124,7 +1124,18 @@ export class Tokenizer {
       
       // Stop at newlines and inline special characters. `#` (heading) and `|`
       // (table) are only structural at line start; once prose has started they
-      // are ordinary punctuation (C#, issue #123, `a | b`).
+      // are ordinary punctuation (C#, issue #123, `a | b`). `!` and `~` only
+      // introduce Markdown constructs when followed by `[` (image) or `~`
+      // (strikethrough); otherwise apostrophes/tildes like "Hello!" or "~5"
+      // are plain prose.
+      if (char === '!' && this.input[end + 1] !== '[') {
+        end++;
+        continue;
+      }
+      if (char === '~' && this.input[end + 1] !== '~') {
+        end++;
+        continue;
+      }
       if (char === '\n' || char === '`' ||
           char === '*' || char === '_' ||
           char === '[' || char === '!' || char === '~') {

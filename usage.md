@@ -79,6 +79,9 @@ mam convert CLAUDE.md -o claude-agent.mam
 mam convert AGENTS.md --dry-run    # validate and print without writing
 mam convert AGENTS.md --json       # machine-readable summary
 mam convert AGENTS.md --force      # overwrite existing .mam/.mam.md
+mam convert docs/                  # recursive Markdown directory batch
+mam twin verify .                  # check .mam/.mam.md twins
+mam twin fix .                     # repair missing/drifted twins
 ```
 
 `mam convert` is intentionally conservative. It extracts existing YAML
@@ -256,7 +259,8 @@ Aliases: `exec` → `execute`, `fmt` → `format`, `viz` → `visualize`, `i` �
 | `mam init [name]` | Initialize a project; with a name, creates a module |
 | `mam new <type> <name>` | Create a module from a template (`.mam` + `.mam.md`) |
 | `mam create <kind> <name>` | Scaffold a module, agent, workflow or project |
-| `mam convert <file>` | Convert Markdown to a validated `.mam` + byte-identical `.mam.md` twin (`-o`, `--type`, `--author`, `--dry-run`, `--force`, `--json`) |
+| `mam convert <file\|dir>` | Convert Markdown to validated `.mam` + byte-identical `.mam.md` twin (`-o`, `--type`, `--author`, `--dry-run`, `--force`, `--json`); directories batch recursively |
+| `mam twin verify\|fix [target]` | Verify or repair byte-identical `.mam`/`.mam.md` twins (`--json`) |
 | `mam build [file]` | Build a module, or the whole project when no file |
 | `mam compile <file> -t <target>` | Compile to a target language |
 | `mam run [file]` | Run a module or the project entry natively (no compiler); embedded code blocks and LIR implementations execute |

@@ -72,9 +72,15 @@ template folders; 27 example folders with 83 `.mam` files and byte-identical
   frontmatter execution denials block code/LIR before spawn (permission tests
   pass in `run.test.ts`, 10/10); `@mam/validator` accepts structured runtime
   (`schema.test.ts` 7/7); registry auth state v2 stores token hashes only with
-  v1 migration (auth suite 103/103). Remaining platform gaps (DB/object
-  storage, sandbox workers, other target translators, npm credentials,
-  load/DR/CI matrix) are listed in the audit remediation notes.
+  v1 migration (auth suite 103/103). P1/P2 pass: project modules exchange
+  results via `INPUTS.dependencies` / single-dep `INPUTS.upstream`; parser
+  prose punctuation `# | ! ~` fixed (full parser 202/202); recursive
+  `mam convert <dir>` batch (convert 32/32); `mam twin verify|fix` (3/3);
+  legacy compiler `Not implemented` removed (compiler 11/11); CI matrix
+  Ubuntu/Windows/macOS + `polyglot-toolchains` job (Go/Rust) added. Remaining
+  platform gaps (DB/object storage, sandbox workers, other target translators,
+  npm credentials, load/DR, observed CI runs) are listed in
+  `plan-doc/mam-purpose-audit.md` §4.
 - **`.gitignore`** now excludes `standalone/`; the nine repositories are
   standalone and do not add files to the MAM monorepo.
 
