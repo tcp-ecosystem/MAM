@@ -4,7 +4,7 @@
 [project]
 name = "documentation"
 version = "2.0.0"
-description = "Documentation example folder: a composition root plus canonical .mam/.mam.md modules"
+description = "Documentation examples: versioned API reference, changelog, runbook, ADR, and docs index composed into one system"
 license = "MIT"
 authors = ["TCP Ecosystems"]
 
