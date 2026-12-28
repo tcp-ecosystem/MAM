@@ -56,7 +56,7 @@ folders compose several:
 |--------|----------|
 | [`basic/`](./basic) | Six production utility modules: calculator, hello, password-gen, string-utils, temperature, text-transform |
 | [`advanced/`](./advanced) | Agent, api-gateway, data-pipeline, knowledge-graph, monitoring-agent, multi-agent-debate, workflow |
-| [`core/`](./core) | configuration, metadata, module, workflow |
+| [`core/`](./core) | Production core anatomy: metadata, configuration, module, workflow |
 | [`plugins/`](./plugins) | custom-section, export-plugin, memory-plugin, runtime-plugin, validation-plugin |
 | [`security-system/`](./security-system) | recon, analyzer, reporter |
 | [`scenarios/`](./scenarios) | End-to-end domain scenarios: authentication, bug-hunter, data_pipeline, hello, planner, prompt, rag, security, workflow |

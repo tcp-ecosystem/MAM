@@ -3,7 +3,7 @@
 [project]
 name = "core"
 version = "2.0.0"
-description = "Demonstrates the core MAM module anatomy"
+description = "Core anatomy examples: metadata, configuration, module, and workflow composed into one validated system"
 license = "MIT"
 authors = ["MAM Team"]
 
