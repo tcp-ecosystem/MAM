@@ -26,7 +26,7 @@ folder at `modules/examples/<type>/` containing a worked example of that type.
 
 | Type | Example | What it demonstrates |
 |------|---------|----------------------|
-| [`module`](./module) | Text Statistics | The generic type: pure transform, no state, no I/O |
+| [`module`](./module) | Text Statistics, CSV Parser, JSON Transform, Date/Duration, Numeric Statistics | Pure deterministic transforms: parsing, rendering, diffing, calendar math, statistics |
 | [`agent`](./agent) | Support Triage, Tier 1, Tier 2, On-Call, and QA agents | Role, goal, tool calls, escalation, stop reasons, and validated multi-agent handoffs |
 | [`tool`](./tool) | Rate-Limited HTTP Fetcher | Narrow typed contract, token bucket, idempotency |
 | [`memory`](./memory) | Session, Working, Episodic, Preference, Fact Memory | Per-session scoping, TTL, retention, sensitive keys, timeline, preferences, and provenance |
