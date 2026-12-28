@@ -4,7 +4,7 @@
 [project]
 name = "package"
 version = "2.0.0"
-description = "Package example folder: a composition root plus canonical .mam/.mam.md modules"
+description = "Package examples: package manifest, lockfile, publisher, installer plan, and compatibility matrix composed into one system"
 license = "MIT"
 authors = ["TCP Ecosystems"]
 

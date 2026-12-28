@@ -41,7 +41,7 @@ folder at `modules/examples/<type>/` containing a worked example of that type.
 | [`contract`](./contract) | Schema Evolution, Webhook Delivery, Idempotency Key, Cursor Pagination | Guarantees, compatibility windows, breaking-change policies, and family version audit |
 | [`extension`](./extension) | Formatter, Lifecycle Hook, Validator, Provider, Command Extension Points | Hook contracts, host API ranges, deterministic priority, discovery, and invocation |
 | [`runtime`](./runtime) | Sandboxed Step Runner | Isolation context, compute/output/timeout budgets, lifecycle |
-| [`package`](./package) | Summarizer Package Manifest | Contents, half-open dependency ranges, checksums, install layout |
+| [`package`](./package) | Package Manifest, Lockfile, Publisher, Installer Plan, Compatibility Matrix | Contents, dependency ranges, checksums, install layout, release flows, and upgrade conflicts |
 | [`repository`](./repository) | Content-Addressed Store | Layout, branch strategy, deterministic ids, ownership |
 | [`documentation`](./documentation) | Versioned API Reference, Changelog, Runbook, ADR, Docs Index | Audience, structure, freshness, ownership, release notes, operations, and decision records |
 | [`plugin`](./plugin) | Report Banner Plugin | `Lifecycle`, `Extensions`, `Pointcuts`, intercepting a call site |
