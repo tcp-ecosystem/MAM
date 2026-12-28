@@ -3,7 +3,7 @@
 [project]
 name = "multilang"
 version = "1.0.0"
-description = "Python and JavaScript code blocks executed by one MAM system"
+description = "Multilang examples: native Python/JavaScript code-block execution with runtime matrix, contract, hardening, and result validation modules"
 license = "MIT"
 authors = ["MAM Team"]
 
