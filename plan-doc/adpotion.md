@@ -34,7 +34,7 @@ the plan should exploit it, not rebuild it.
 | Editor integrations | Shipped packages | 14 integrations under `desktop-extension/`; VS Code package `2.0.22` |
 | 30 publishable npm packages @ 2.0.0 | **Staged — NOT on public npm yet** | public API returns 404 for `@mam/cli` (verified Oct 23, 2026); preflight green, blocked only on the granular npm token |
 | MAM Hub on a permanent domain | Live | `mam-hub.onrender.com`, 19 example modules seeded @ 2.0.0 (verified via `GET /modules`) |
-| VS Code extension — Open VSX | **Live — 556 downloads** | extension v2.0.0 published Oct 7, 2026; count read from the Open VSX API Oct 23, 2026 |
+| VS Code extension — Open VSX | **Live — 2,424 downloads (v2.0.21, verified 2026-12-24)** | extension v2.0.0 published Oct 7, 2026; count read from the Open VSX API Oct 23, 2026 |
 | VS Code extension — Marketplace | **Live** | `ArkhAngelLifeJiggy.mam-language` |
 | `mam-lsp` language server | Shipped | `lsp/`, bin wired |
 | MCP server (`mam serve --mcp`, `@mam/mcp`) | Shipped **and documented** | README + usage.md carry the client config; 26 tests |
@@ -97,7 +97,7 @@ ecosystem.
 | Install with one command | `npm install -g @mam/cli` | **Blocked on token** (public npm 404 verified Oct 23, 2026) |
 | Start fresh quickly | `mam init` + template repos | `init` done; templates TODO |
 | Catch mistakes automatically | `mam validate` GitHub Action + pre-commit hook | **Done** (in-repo action + CI; marketplace repo optional) |
-| Edit comfortably | VS Code / Open VSX extension | **Done** (556 installs) |
+| Edit comfortably | VS Code / Open VSX extension | **Done** (2,424 downloads (v2.0.21, verified 2026-12-24)) |
 | Use inside an agent client | `mam serve --mcp` config | **Done** — documented in README + usage.md |
 | See the token savings | `mam optimize`/budget report converted vs raw | Shipped, **unpitched** |
 | Reuse others' work | `mam install` from the Hub | **Done, verified end-to-end** |
@@ -156,7 +156,7 @@ templates → outreach → launch.**
 - Next on that repo: the "add yours" PR template (still TODO), then
   external entries — those are the actual adoption signal.
 - Add the `mam-lang` topic to relevant repos.
-- 2–3 standalone template repos from `mam init` output (still TODO).
+- 2-3 standalone template repos are prepared locally under ignored `standalone/` (own git repos) and still need a public GitHub push + `mam-lang` topic.
 
 ### E. MCP as a distribution channel — documented
 - `mam serve --mcp` (MCP over stdio; plain `mam serve` is the HTTP dev
@@ -192,7 +192,7 @@ templates → outreach → launch.**
 - [ ] 2–3 template repos
 - [x] Quickstart in README (5-command loop)
 - [ ] README before/after comparison
-- [x] VS Code Marketplace listing (in addition to Open VSX — 556 installs)
+- [x] VS Code Marketplace listing (in addition to Open VSX — 2,424 downloads (v2.0.21, verified 2026-12-24))
 - [ ] Open VSX / Marketplace listing metadata points at `github.com/tcp-ecosystem/…`
       (singular, verified via the Open VSX API) — fix to `tcp-ecosystems/…` in
       the next extension release
@@ -237,7 +237,7 @@ Track monthly:
 
 **Current verified snapshot (Oct 23, 2026):**
 
-- Open VSX extension: **556 downloads** (`arkhangellifejiggy.mam-language`
+- Open VSX extension: **2,424 downloads (v2.0.21, verified 2026-12-24)** (`arkhangellifejiggy.mam-language`
   v2.0.0, published 2026-10-07; count from the Open VSX API).
 - Hub: **19 live example modules @ 2.0.0** — all listed and one installed
   end-to-end via `mam install example-agent`.

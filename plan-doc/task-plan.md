@@ -10,24 +10,32 @@
 > Rule 1: never manufacture evidence. Every checked item below carries proof
 > (command output, file paths, or commit refs).
 
-## Repo verification snapshot (2026-12-22)
+## Repo verification snapshot (2026-12-28)
 
-- **Examples/templates:** 27 example folders / 83 `.mam` files, 83/83 twins
-  byte-identical and 83/83 run with sample inputs; 19 template folders.
+- **Grammar coverage:** 13 executable grammar modules in `spec/grammar/` (4 new:
+  codeblock, frontmatter, inline, section); `spec/SPEC.mam` composes 13 grammar
+  + 20 section = 33 modules. All **34** spec `.mam` modules run; grammar
+  directory validates 0 errors / 0 warnings / 0 info.
+- **Examples/templates:** 27 example folders / 83 `.mam` files (last cumulative
+  audit 83/83 run before concurrent example additions); 19 template folders.
 - **Native runtime:** LIR (external Python/Node JS/TS) plus native code blocks
-  (Python, JS/TS, Shell, PowerShell, Go, Rust) shipped; see
-  `current-state.md` Plan & Documentation Audit.
-- **Targeted tests:** runtime LIR 20/20, CLI code blocks 16/16, `mam new` 7/7,
+  (Python, JS/TS, Shell, PowerShell, Go, Rust) shipped.
+- **Targeted tests:** runtime LIR 20/20, code blocks 17/17, `mam new` 7/7,
   `mam lir` 4/4 (20s timeout). Full all-package baseline remains 4,039 from
   2026-10-07; full rerun not repeated.
-- **Inventory:** 52 top-level CLI entries (51 commands plus `help`), 12 SDK
-  directories, 14 editor integrations, 41 docs files, 4 workflows.
-- **Still open:** public npm release (token blocked), docs site stable URL,
-  README before/after, demo recording, standalone template repos, outreach and
-  feedback log, external adoption measurement, real Go/Rust/Bash toolchain runs.
-- **Doc audit:** `plan-doc/current-state.md` now records implemented,
-  under-documented, and open items; historical notices added to `outcome.md`,
-  `new.md`, and `next-gen-runtime-build-prompt.md`.
+- **Standalone adoption repos (local, ignored):** 3 starters + 3 Beta v2 proofs
+  under `standalone/`, each own Git repo/commit. Tests: API Gateway 14/14,
+  Data Pipeline 14/14, Auth Service 10/10; all MAM specs 0/0/0. **Not pushed**:
+  no GitHub credentials; no `mam-lang` topics created.
+- **Adoption baseline (2026-12-24):** Open VSX v2.0.21 / 2,424 downloads; npm
+  `@mam/cli` 404; GitHub `topic:mam-lang` 0; GitHub code search unmeasured (no
+  token); Hub unreachable. Script: `tools/adoption/measure-adoption.mjs`.
+- **Outreach/feedback:** `plan-doc/outreach.md` has an 8-repo shortlist;
+  `convert-pr-template.md` and `feedback-log.md` are prepared. No external
+  contacts have been sent and no external feedback is recorded yet.
+- **Still open:** publish npm/PyPI, docs site stable URL, README before/after,
+  demo recording, push standalone repos, authenticated adoption measurement,
+  Linguist PR (gate not met), real Go/Rust/Bash runs, full suite rerun.
 
 ## Phase 1 — `mam convert` ✅ DONE
 
@@ -191,14 +199,14 @@ Everything is prepped: versions aligned to `2.0.0`, LICENSE per package,
         0 errors, 0 warnings** (19 rules, 14,878 lines), `mam test` **1/1 on
         all 13 reference files**, twins **17/17 identical**; composition gate
         proof in the system root
-- [ ] `awesome-mam` "add yours" PR template - contradictory: the completed "awesome-mam production library ladder" bullet above says PR/issue templates are included; verify against the external repo and update this line
-- [ ] 2–3 standalone template repos (own repos, `mam-lang` topic) — external
+- [x] `awesome-mam` "add yours" PR template - verified present in the standalone repository: `awesome-mam/.github/PULL_REQUEST_TEMPLATE.md` (awesome-mam commit `d835d4b`; plus issue templates and CI workflow)
+- [ ] 2-3 standalone template repos (own repos, `mam-lang` topic) - **local repositories prepared** under ignored `standalone/` (`mam-starter-basic`, `mam-starter-agent`, `mam-starter-lir`), each with its own git commit; public GitHub push and topics remain open (no GitHub credentials here)
 
 ## Phase 6 — Outreach
 
-- [ ] 5–10 maintainer shortlist (agent/skill repos)
-- [ ] Convert-PR template (their files → `.mam`, no obligation)
-- [ ] Feedback log + credits
+- [x] 5-10 maintainer shortlist - `plan-doc/outreach.md` lists 8 candidates observed via GitHub API on 2026-12-24; no contacts sent yet
+- [x] Convert-PR template - `plan-doc/convert-pr-template.md` (ready to use; no PRs opened yet)
+- [x] Feedback log + credits - `plan-doc/feedback-log.md` (structured log + internal dogfood entries; external feedback pending)
 
 ## Phase 7 — Public Launch
 
@@ -216,3 +224,13 @@ Everything is prepped: versions aligned to `2.0.0`, LICENSE per package,
 - Hub: **19 live modules @ 2.0.0**, all listable; one installed end-to-end.
 - npm `@mam/*`: **0 public** (404 verified; release staged behind the token).
 - External `.mam` repositories: not yet measured.
+
+**Measured snapshot (2026-12-24, `tools/adoption/measure-adoption.mjs`):**
+
+- Open VSX `arkhangellifejiggy.mam-language`: **v2.0.21**, **2,424 downloads**.
+- Hub `/healthz`: unreachable during a 15s probe; no fresh module count.
+- npm `@mam/cli`: **not published** (registry 404; weekly downloads n/a).
+- GitHub `topic:mam-lang`: **0 repositories**; repository stars 1 / forks 0.
+- GitHub `extension:mam` code search: **not measured** (requires `GITHUB_TOKEN`); external repository count is therefore unmeasured, not zero.
+- Linguist ~200 public-repository gate: **NOT MET / unmeasured**.
+- Local standalone repos prepared under `standalone/` (3 starters + 3 Beta v2 proofs); not pushed, no topics created.

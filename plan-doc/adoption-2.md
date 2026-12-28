@@ -12,8 +12,9 @@ criteria for external users of MAM.
 > **Status snapshot — October 2026** (verified against the running
 > system, not projected):
 >
-> - Distribution: CLI repo public; **Open VSX extension live with 556
->   downloads** (v2.0.0, 2026-10-07); Marketplace listing live.
+> - Distribution: CLI repo public; **Open VSX extension live: v2.0.21 with
+>   2,424 downloads** (verified via Open VSX API 2026-12-24); Marketplace
+>   listing live (last reported Oct 2026).
 > - Onboarding: `mam convert` (§5-§6 flow) shipped and documented;
 >   5-command quickstart in the README.
 > - Reuse: `mam install <module>` from the live Hub verified end-to-end

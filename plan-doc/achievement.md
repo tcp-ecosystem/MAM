@@ -112,6 +112,13 @@ found that npm was silently dropping because their paths started with `./` —
 tarballs. `pnpm preflight:publish` now checks auth, `@mam` scope membership,
 build artifacts, bin targets and version collisions before anything uploads.
 
+## 2026-12-28 — Four Complete Grammar Modules + Standalone Adoption Repositories
+
+- **Spec grammar coverage completed:** added `codeblock-grammar`, `frontmatter-grammar`, `inline-grammar`, and `section-grammar` `.mam` modules with byte-identical twins, real stdlib parsers/validators/summarizers, embedded executable tests, and failure tables. `spec/SPEC.mam` now composes **13 grammar + 20 section = 33 modules** (was 9 + 20 = 29). All **34** spec `.mam` modules run; grammar validation is 0/0/0.
+- **Six standalone local Git repositories prepared under ignored `standalone/`:** starters `mam-starter-basic`, `mam-starter-agent`, `mam-starter-lir`; Beta v2 proofs `api-gateway`, `data-pipeline`, `auth-service`. Proof tests: API Gateway **14/14**, Data Pipeline **14/14**, Auth Service **10/10**; all MAM specs validate 0/0/0. None are pushed to GitHub and no `mam-lang` topics exist yet.
+- **Adoption infrastructure:** `plan-doc/outreach.md` (8-repo shortlist, no contacts sent), `convert-pr-template.md`, `feedback-log.md`, `adoption-metrics.md`, `tools/adoption/measure-adoption.mjs`; `language-recognition.md` corrected to separate shipped artifacts, unverified distribution, and unmeasured external usage.
+- **Measured baseline (2026-12-24):** Open VSX `arkhangellifejiggy.mam-language` v2.0.21 / **2,424 downloads**; npm `@mam/cli` **404/unpublished**; GitHub `topic:mam-lang` **0**; GitHub code search unmeasured without token; Hub probe unreachable; Linguist gate (~200 public repos) not met.
+
 ## 🏆 2026-12-22 — Native Multi-Language Code Blocks
 
 `mam run` now executes code blocks embedded in `.mam` documents in their native
@@ -158,7 +165,12 @@ summing the docs:
 
 - **Tests:** 4,039-passing baseline (2026-10-07, 30 packages; `registry/server`
   had a Windows `ENOTEMPTY` cleanup flake). Later targeted suites: runtime LIR
-  20/20, CLI code blocks 17/17, `mam new` 7/7, examples 83/83 run, spec 30/30 run.
+  20/20, CLI code blocks 17/17, `mam new` 7/7, examples 83/83 run, spec 34/34
+  run, standalone proof suites 14/14 + 14/14 + 10/10.
+- **Spec grammar:** 13 grammar modules + 20 section modules = 33 composed in
+  `spec/SPEC.mam`; all grammar modules validate 0/0/0.
+- **Standalone adoption repos:** 6 local Git repos under ignored `standalone/`
+  (3 starters + 3 Beta v2 proofs); not pushed, no `mam-lang` topics yet.
 - **Packages:** 31 leaf workspace packages (30 publishable + 1 private)
 - **CLI:** 52 top-level entries (51 commands plus `help`; aliases included)
 - **Templates/examples:** 19 template folders; 27 example folders / 83 `.mam`
@@ -175,10 +187,14 @@ summing the docs:
 - Public npm release of the 30 publishable packages is blocked on a granular
   token with 2FA bypass; `@mam/*` still returns 404 publicly (checked Oct 2026)
 - Docs site hosting/stable URL (GitHub Pages) not published; material exists
-- README before/after comparison, demo recording, outreach, and standalone
-  template repos remain open
-- External adoption measurement and Linguist PR (~200 public repos gate);
-  see `language-recognition.md` (its checkboxes contain stale Oct entries)
+- README before/after comparison and demo recording remain open
+- Standalone starter/beta repositories are prepared locally under ignored
+  `standalone/` but not pushed; no GitHub credentials are configured here
+- Outreach is prepared (`plan-doc/outreach.md`, 8-repo shortlist, Convert-PR
+  template, feedback log) but no maintainer contacts have been sent yet
+- External adoption baseline measured 2026-12-24 (`plan-doc/adoption-metrics.md`):
+  Open VSX v2.0.21 / 2,424 downloads, npm 404, topic:mam-lang 0, GitHub code
+  search unmeasured without token; Linguist PR gate (~200 repos) NOT met
 - `spec/schema/examples/{valid,invalid}` directories are still absent
 - Real Go/Rust/Bash code-block runs need machines with those toolchains;
   adapters are implemented and mock-tested

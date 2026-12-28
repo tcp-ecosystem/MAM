@@ -24,6 +24,36 @@ template folders; 27 example folders with 83 `.mam` files and byte-identical
 
 ---
 
+## Recent Changes (2026-12-28)
+
+- **Complete executable grammar coverage.** Added production `.mam` + twin
+  modules for `codeblock-grammar`, `frontmatter-grammar`, `inline-grammar`, and
+  `section-grammar` under `spec/grammar/`, each with real stdlib parsers,
+  validators, summarizers, embedded tests, and failure tables. `spec/SPEC.mam`
+  now composes **13 grammar + 20 section = 33 modules** (was 9 + 20 = 29).
+  All **34** spec `.mam` modules run; `spec/grammar` validates with 0 errors,
+  0 warnings, 0 info.
+- **Standalone adoption repositories prepared.** Six independent local Git
+  repositories live under ignored `standalone/` (not pushed; no GitHub
+  credentials in this environment): three starters (`mam-starter-basic`,
+  `mam-starter-agent`, `mam-starter-lir`) and three Beta v2 production proofs
+  (`api-gateway`, `data-pipeline`, `auth-service`). Each has a README, LICENSE,
+  CI workflow, `.gitignore`/`.gitattributes`/`.editorconfig`, and a local commit.
+  Proof results: API Gateway 14 tests, Data Pipeline 14 tests, Auth Service 10
+  tests; all three MAM specs validate 0/0/0; LIR starter Python 3/3 + Node 2/2;
+  `mam-starter-agent` and `mam-starter-lir` run successfully.
+- **Adoption infrastructure and honest baseline.** Added `plan-doc/outreach.md`
+  (8-repo shortlist observed via GitHub API; no contacts sent),
+  `convert-pr-template.md`, `feedback-log.md`, `adoption-metrics.md`, and
+  `tools/adoption/measure-adoption.mjs`. Rewrote `language-recognition.md` to
+  separate shipped artifacts, unverified distribution, and unmeasured external
+  usage. Snapshot: Open VSX **v2.0.21 / 2,424 downloads**, npm `@mam/cli` **404
+  (unpublished)**, GitHub `topic:mam-lang` **0**, code-search external count
+  unmeasured without token, Hub probe unreachable. `awesome-mam` PR template
+  verified present in its own repo (`d835d4b`).
+- **`.gitignore`** now excludes `standalone/`; the six repositories are
+  standalone and do not add files to the MAM monorepo.
+
 ## Recent Changes (2026-12-22)
 
 - **Native multi-language code blocks.** `mam run` now executes embedded code
@@ -119,10 +149,11 @@ what is implemented, what was under-documented, and what remains open.
 | Public npm `@mam/*` release | Blocked on granular 2FA-bypass token; public registry still 404 as of Oct 2026 | `task-plan.md` Phase 4 |
 | Docs site with stable URL | Material exists (`docs/index.html`, 41 files); no GitHub Pages workflow/URL | `task-plan.md` Phase 5 |
 | README before/after comparison; demo recording | Not done | `task-plan.md` Phase 2 |
-| Standalone template repos; outreach; feedback log | Not done in this repo | `task-plan.md` Phases 5-6 |
-| Linguist PR | Adoption-gated (~200 public repos); checkboxes in `language-recognition.md` are stale in places | `language-recognition.md` |
-| External adoption measurement | Not yet measured; registry reports remain the main signal | `task-plan.md` Metrics |
-| `beta-build-project.md` three production-repository proofs | Build prompts only; no independent API Gateway / Data Pipeline / Auth Service repos evidenced in this tree | `beta-build-project.md` |
+| Standalone template repos | Three local standalone repos prepared under `standalone/` with own git commits; not pushed, no `mam-lang` topics yet (no GitHub auth) | `standalone/README.md`, `task-plan.md` Phase 5 |
+| Outreach; feedback log | Prepared: 8-candidate shortlist, Convert-PR template, feedback log with internal dogfood entries; **no external contacts sent yet** | `plan-doc/outreach.md`, `convert-pr-template.md`, `feedback-log.md` |
+| Linguist PR | Checkboxes corrected 2026-12-24; gate not met, no PR opened | `language-recognition.md`, `adoption-metrics.md` |
+| External adoption measurement | Baseline measured 2026-12-24 via `tools/adoption/measure-adoption.mjs`: Open VSX v2.0.21 / 2,424 downloads; npm 404; `topic:mam-lang` 0; GitHub code search unmeasured (no token); Hub unreachable | `adoption-metrics.md` |
+| `beta-build-project.md` three production-repository proofs | Local standalone proofs prepared under `standalone/{api-gateway,data-pipeline,auth-service}` with real implementations, tests, docs, CI, Docker files and local git commits; not pushed to GitHub | `standalone/README.md`, `beta-build-project.md` |
 | `spec/schema/examples/{valid,invalid}` | Directories absent | `outcome.md` remaining gaps |
 | Real Go/Rust/Bash code-block runs | Adapters implemented and mock-tested; toolchains unavailable/broken on this machine | `cli/tests/commands/codeblock-runtime.test.ts` |
 | Full CLI all-package test rerun | Host Vitest collection timed out; targeted suites green | `plan-doc/lir-audit.md` Verification |

@@ -114,3 +114,6 @@ desktop-extension/vscode/*.vsix
 awesome-mam/
 crazy-mam-tool/
 OLD/
+
+# Standalone adoption repositories (each folder has its own .git)
+standalone/
