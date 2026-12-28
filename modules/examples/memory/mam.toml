@@ -4,7 +4,7 @@
 [project]
 name = "memory"
 version = "2.0.0"
-description = "Memory example folder: a composition root plus canonical .mam/.mam.md modules"
+description = "Memory examples: session, working, episodic, preference, and semantic fact memory modules composed into one system"
 license = "MIT"
 authors = ["TCP Ecosystems"]
 
