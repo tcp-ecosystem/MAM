@@ -4,7 +4,7 @@
 [project]
 name = "extension"
 version = "2.0.0"
-description = "Extension example folder: a composition root plus canonical .mam/.mam.md modules"
+description = "Extension examples: formatter, lifecycle hooks, validator, provider, and command extension points composed into one system"
 license = "MIT"
 authors = ["TCP Ecosystems"]
 
