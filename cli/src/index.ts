@@ -723,16 +723,24 @@ program
 
 program
   .command('convert')
-  .description('Convert a markdown file (AGENTS.md, CLAUDE.md) to a valid .mam module')
-  .argument('<file>', 'Markdown file to convert')
-  .option('-o, --out <path>', 'Output path (default: <id>.mam next to source)')
+  .description('Convert a Markdown file to a valid .mam module and byte-identical .mam.md twin')
+  .argument('<file>', 'Markdown file to convert (.md or .markdown)')
+  .option('-o, --out <path>', 'Output .mam path (default: <slug>.mam next to source)')
   .option('-t, --type <type>', 'Force type: agent|module|auto', 'auto')
-  .option('--author <name>', 'Frontmatter author (default: OS user)')
-  .option('--dry-run', 'Print result without writing')
+  .option('--author <name>', 'Override frontmatter author (default: existing metadata or OS user)')
+  .option('--dry-run', 'Validate and print result without writing')
+  .option('--force', 'Overwrite existing .mam and .mam.md files')
+  .option('-v, --verbose', 'Show conversion notes')
   .option('--json', 'Machine-readable summary')
   .action(async (file, options) => {
     const { convertCommand } = await import('./commands/convert.js');
-    await convertCommand({ file, ...options });
+    try {
+      await convertCommand({ file, ...options });
+    } catch {
+      // convertCommand already reported the failure; set exitCode instead of
+      // exiting so JSON stdout flushes cleanly and no stack trace is printed.
+      process.exitCode = 1;
+    }
   });
 
 // ─── ENVIRONMENT & CONFIG ────────────────────────────────────────

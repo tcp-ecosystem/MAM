@@ -74,16 +74,27 @@ Already have an agent spec (`AGENTS.md`, `CLAUDE.md`, or any markdown agent
 file)? Convert it instead of writing a module from scratch:
 
 ```bash
-mam convert AGENTS.md         # -> AGENTS.mam, type inferred from content
+mam convert AGENTS.md         # -> agents.mam + agents.mam.md, type inferred
 mam convert CLAUDE.md -o claude-agent.mam
-mam convert AGENTS.md --dry-run    # print the result without writing
+mam convert AGENTS.md --dry-run    # validate and print without writing
 mam convert AGENTS.md --json       # machine-readable summary
+mam convert AGENTS.md --force      # overwrite existing .mam/.mam.md
 ```
 
-`mam convert` synthesizes frontmatter (id, name, author, tags), maps markdown
-headings to standard sections, and routes fenced code blocks to Python or
-JavaScript sections by language tag. The output is written only if it passes
-`mam validate`.
+`mam convert` is intentionally conservative. It extracts existing YAML
+frontmatter, merges it with synthesized defaults (id, name, version, type,
+author, license, description, runtime, tags), keeps unknown metadata fields,
+and serializes YAML safely. Title/paragraph/heading detection ignores fenced
+code blocks, and a canonical `## Purpose` section is inserted if missing.
+Existing prose sections and code blocks pass through unchanged (line endings
+normalized to LF); headings are not remapped and code blocks are not moved.
+
+The generated module is checked with the same validator as `mam validate`
+before any file is written. Errors block conversion and leave no output files;
+warnings are returned in the JSON summary. On success, both `<slug>.mam` and a
+byte-identical `<slug>.mam.md` twin are written atomically. Existing outputs
+require `--force`. Non-Markdown, empty, and already-MAM (`.mam` / `.mam.md`)
+inputs are rejected.
 
 ### 4. Edit the Module (full MAM spec)
 
@@ -234,7 +245,7 @@ Aliases: `exec` → `execute`, `fmt` → `format`, `viz` → `visualize`, `i` �
 | `mam init [name]` | Initialize a project; with a name, creates a module |
 | `mam new <type> <name>` | Create a module from a template (`.mam` + `.mam.md`) |
 | `mam create <kind> <name>` | Scaffold a module, agent, workflow or project |
-| `mam convert <file>` | Convert an existing markdown agent spec to a valid `.mam` module (`-o`, `--dry-run`, `--json`) |
+| `mam convert <file>` | Convert Markdown to a validated `.mam` + byte-identical `.mam.md` twin (`-o`, `--type`, `--author`, `--dry-run`, `--force`, `--json`) |
 | `mam build [file]` | Build a module, or the whole project when no file |
 | `mam compile <file> -t <target>` | Compile to a target language |
 | `mam run [file]` | Run a module or the project entry natively (no compiler); embedded code blocks and LIR implementations execute |

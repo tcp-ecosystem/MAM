@@ -191,7 +191,7 @@ The whole loop is five commands:
 
 ```bash
 mam init                  # scaffold a project
-mam convert AGENTS.md     # or author from scratch: mam new basic hello
+mam convert AGENTS.md     # -> agents.mam + agents.mam.md (or: mam new basic hello)
 mam validate modules      # every .mam / .mam.md, PASS/FAIL per file
 mam run                   # run natively — no compilation required
 ```
@@ -219,14 +219,25 @@ mam init                # creates mam.toml + modules/ + system.mam
 ### Convert What You Already Have
 
 ```bash
-mam convert AGENTS.md         # -> AGENTS.mam, inferred agent type
-mam convert CLAUDE.md -o agent.mam
-mam convert SLACK_AGENT.md    # works on plain markdown agent specs
+mam convert AGENTS.md         # -> agents.mam + agents.mam.md, inferred agent type
+mam convert CLAUDE.md -o agent.mam   # -> agent.mam + agent.mam.md
+mam convert AGENTS.md --dry-run      # validate and print without writing
+mam convert AGENTS.md --force        # overwrite existing output/twin
 ```
 
-`mam convert` rewrites your existing agent markdown into a MAM module that
-passes `mam validate` with zero errors — byte-preserving prose, synthesized
-frontmatter, and mapped sections.
+`mam convert` is deliberately conservative: it preserves your Markdown prose
+(frontmatter removed, BOM stripped, line endings normalized to LF), merges
+existing YAML frontmatter (keeping tags, author, and unknown fields unless
+overridden), serializes frontmatter with a YAML library, ignores fenced code
+when inferring title/type/purpose, and inserts a canonical `## Purpose` only
+when absent. It does **not** rewrite headings or move code blocks; they pass
+through unchanged.
+
+Before writing, it runs the same validator as `mam validate`. Blocking errors
+abort without creating files; warnings are reported in the result. A successful
+run atomically writes both the `.mam` module and its byte-identical `.mam.md`
+twin. Existing files require `--force`; non-Markdown, empty, and already-MAM
+inputs are rejected.
 
 ### Validate
 

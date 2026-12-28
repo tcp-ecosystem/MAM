@@ -1,7 +1,7 @@
 # Task Plan — Adoption Phases (live status)
 
-> Health level: **L1 Public → L2 First External Users** (556 Open VSX
-> installs verified Oct 23, 2026 — first real users in; independent
+> Health level: **L1 Public → L2 First External Users** (2,424 Open VSX
+> downloads for v2.0.21 verified 2026-12-24 — first real users in; independent
 > `.mam`-in-the-wild evidence still to collect).
 > Priority order: **npm release → docs site URL → before/after README →
 > templates → outreach.**
@@ -44,16 +44,27 @@ into a valid `.mam` module. Two-minute first win.
 
 - [x] `mam convert <file> [-o out.mam]` CLI command (type inference: agent vs module)
       — `cli/src/commands/convert.ts`, registered in `cli/src/index.ts`
-      (`-o/--type/--author/--dry-run/--json`)
-- [x] Frontmatter synthesis (id, name, version, author, tags from content)
-- [x] Section mapping (headings → Purpose/Rules/Prompt/Memory/Tools/Capabilities)
-- [x] Fenced code blocks → Python/JavaScript sections by language tag
-- [x] Output validates clean — convert validates **before** writing:
-      throws at `convert.ts:238`, writes at `convert.ts:241`
-- [x] Tests: AGENTS.md sample, CLAUDE.md sample, empty file, non-markdown rejection
-      (17 test references across the cli suite; cli: 49/49 passing)
+      (`-o/--type/--author/--dry-run/--force/--json`)
+- [x] Frontmatter synthesis + merge of existing YAML frontmatter (unknown keys,
+      tags, author and valid MAM type preserved; YAML-safe serialization; BOM
+      stripped; CRLF normalized to LF)
+- [x] Fence-aware title/heading/paragraph/type inference (code fences cannot
+      corrupt detection) and canonical `## Purpose` guarantee (exact heading)
+- [x] Prose sections and fenced code blocks pass through unchanged; no heading
+      remapping or code-block movement is claimed
+- [x] Output validates with the same validator as `mam validate` **before**
+      writing: blocking errors abort with no files written; warnings surfaced
+- [x] Writes atomically to `<slug>.mam` and byte-identical `<slug>.mam.md` twin;
+      existing outputs require `--force`; non-Markdown/already-MAM/empty
+      inputs rejected; JSON success/failure shape carries `success`
+- [x] Tests: **29/29** in `cli/tests/commands/convert.test.ts` (frontmatter merge,
+      YAML escaping, fences, BOM/CRLF, twin equality, overwrite policy, full
+      validation failure, warnings, input rejections)
 - [x] Docs: `usage.md` Quick Start step 3 + command table; README "Convert What
-      You Already Have" section
+      You Already Have" section corrected to the implemented behavior
+- [x] Audit: `plan-doc/mam-convert-audit.md` records the gaps, fixes, limits,
+      and remaining v2 ideas; parser prose punctuation regression added for
+      inline `#`/`|` (4 tests, parser lexer suites 49/49, full parser 200/200)
 
 ## Phase 2 — Pitch Visible (IN PROGRESS)
 

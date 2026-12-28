@@ -1122,9 +1122,11 @@ export class Tokenizer {
     while (end < this.input.length) {
       const char = this.input[end]!;
       
-      // Stop at newlines and most special characters
-      if (char === '\n' || char === '#' || char === '`' ||
-          char === '*' || char === '_' || char === '|' ||
+      // Stop at newlines and inline special characters. `#` (heading) and `|`
+      // (table) are only structural at line start; once prose has started they
+      // are ordinary punctuation (C#, issue #123, `a | b`).
+      if (char === '\n' || char === '`' ||
+          char === '*' || char === '_' ||
           char === '[' || char === '!' || char === '~') {
         break;
       }

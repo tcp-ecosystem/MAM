@@ -1,6 +1,6 @@
 # MAM Current State
 
-> **Last Updated: 2026-12-22**
+> **Last Updated: 2026-12-28**
 >
 > Totals in this document were verified by running the suites on 2026-10-07.
 > Earlier "7,000+ tests / 58 packages / 45 commands" figures were carried over
@@ -51,7 +51,21 @@ template folders; 27 example folders with 83 `.mam` files and byte-identical
   (unpublished)**, GitHub `topic:mam-lang` **0**, code-search external count
   unmeasured without token, Hub probe unreachable. `awesome-mam` PR template
   verified present in its own repo (`d835d4b`).
-- **`.gitignore`** now excludes `standalone/`; the six repositories are
+- **Batch 2 standalone proofs added.** `knowledge-graph` (38 tests),
+  `monitoring-agent` (27 tests), and `multi-agent-debate` (35 tests) now join
+  the ignored `standalone/` set (9 local repos total), each with MAM spec +
+  twin, stdlib Python, tests, docs, CI, Docker files, and its own local commit.
+- **Core/convert/production audits written and weaknesses fixed.** Added
+  `plan-doc/mam-purpose-audit.md`, `production-readiness-audit.md`, and
+  `mam-convert-audit.md`. `mam convert` now writes a byte-identical `.mam.md`
+  twin, merges/strips existing YAML frontmatter safely, is fence-aware, runs
+  the same validator as `mam validate` before writing, writes atomically, and
+  requires `--force` to overwrite; tests **29/29** pass. Parser prose `#`/`|`
+  regression fixed and tested (**49/49** lexer suites; full parser suite
+  **200/200**). Docs corrected to the
+  implemented conservative contract; bigger gaps (system execution and
+  behavioral compilation) are documented, not claimed fixed.
+- **`.gitignore`** now excludes `standalone/`; the nine repositories are
   standalone and do not add files to the MAM monorepo.
 
 ## Recent Changes (2026-12-22)
