@@ -4,7 +4,7 @@
 [project]
 name = "workflow"
 version = "2.0.0"
-description = "Workflow example folder: a composition root plus canonical .mam/.mam.md modules"
+description = "Workflow examples: ledger ETL, order fulfillment, data sync, content review, and release pipeline workflows composed into one system"
 license = "MIT"
 authors = ["TCP Ecosystems"]
 

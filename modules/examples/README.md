@@ -28,13 +28,13 @@ folder at `modules/examples/<type>/` containing a worked example of that type.
 |------|---------|----------------------|
 | [`module`](./module) | Text Statistics, CSV Parser, JSON Transform, Date/Duration, Numeric Statistics | Pure deterministic transforms: parsing, rendering, diffing, calendar math, statistics |
 | [`agent`](./agent) | Support Triage, Tier 1, Tier 2, On-Call, and QA agents | Role, goal, tool calls, escalation, stop reasons, and validated multi-agent handoffs |
-| [`tool`](./tool) | Rate-Limited HTTP Fetcher | Narrow typed contract, token bucket, idempotency |
+| [`tool`](./tool) | Rate-Limited HTTP Fetcher, SQL Query, Scoped File Read, Web Search, Email Send Tools | Narrow typed contracts, token bucket, idempotency, sandboxed providers and guards |
 | [`memory`](./memory) | Session, Working, Episodic, Preference, Fact Memory | Per-session scoping, TTL, retention, sensitive keys, timeline, preferences, and provenance |
-| [`workflow`](./workflow) | Ledger ETL | `Workflow Definition` and `Step:` blocks, retry on one step |
-| [`team`](./team) | Research Team | Roles, delegation, handoff records, gap reporting |
+| [`workflow`](./workflow) | Ledger ETL, Order Fulfillment, Data Sync, Content Review, Release Pipeline Workflows | `Workflow Definition` and `Step:` blocks, retries, compensation, deterministic reports |
+| [`team`](./team) | Research, Incident Response, Code Review, Support Escalation, Sales Deal Teams | Roles, delegation, handoff records, escalation, deterministic team reports |
 | [`policy`](./policy) | Data Access, Retention, Rate/Quota, Content Safety, RBAC Policies | Explainable allow/deny rules, redaction, retention deadlines, quotas, risk classification, role authorization |
-| [`system`](./system) | Order Processing | `Modules` and `System Definition`, composing validate/charge/fulfil |
-| [`service`](./service) | Worker Health Service | Lifecycle states, bounded loop, graceful drain |
+| [`system`](./system) | Order Processing, Fulfillment, Billing, Approval, Notification Systems | `Modules` and `System Definition`, composition, compensation, deterministic reports |
+| [`service`](./service) | Worker Health, Webhook Delivery, Metrics Aggregation, Scheduler, Session Lease Services | Lifecycle states, health, graceful drain, deterministic timers, deliveries, leases |
 | [`component`](./component) | Cache, Rate Limiter, Retry Policy, Circuit Breaker | Contract-bearing resilience components with injected clocks and validated composition |
 | [`resource`](./resource) | Managed Queue, Bucket, Secret Rotation, DNS, Compute Cluster | External providers, desired-state reconciliation, drift reports, injected clocks |
 | [`interface`](./interface) | Paginated Search, Batch, Streaming, Upload, Command Interfaces | Opaque cursors, async batches, event streams, resumable uploads, long-running commands, version negotiation |
