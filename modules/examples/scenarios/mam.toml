@@ -4,7 +4,7 @@
 [project]
 name = "scenarios"
 version = "2.0.0"
-description = "Scenarios example folder: a composition root plus canonical .mam/.mam.md modules"
+description = "Scenario modules: authentication, hello, memory, planner, prompt, RAG, data pipeline, security, workflow, and bug hunter composed into one system"
 license = "MIT"
 authors = ["TCP Ecosystems"]
 

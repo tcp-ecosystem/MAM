@@ -59,7 +59,7 @@ folders compose several:
 | [`core/`](./core) | Production core anatomy: metadata, configuration, module, workflow |
 | [`plugins/`](./plugins) | custom-section, export-plugin, memory-plugin, runtime-plugin, validation-plugin |
 | [`security-system/`](./security-system) | recon, analyzer, reporter |
-| [`scenarios/`](./scenarios) | End-to-end domain scenarios: authentication, bug-hunter, data_pipeline, hello, planner, prompt, rag, security, workflow |
+| [`scenarios/`](./scenarios) | Production scenario modules: authentication, bug-hunter, data_pipeline, hello, memory, planner, prompt, rag, security, workflow |
 
 ## File format
 
