@@ -4,7 +4,7 @@
 [project]
 name = "system"
 version = "2.0.0"
-description = "System example folder: a composition root plus canonical .mam/.mam.md modules"
+description = "System examples: order processing, fulfillment, billing, approval, and notification systems composed into one system"
 license = "MIT"
 authors = ["TCP Ecosystems"]
 
