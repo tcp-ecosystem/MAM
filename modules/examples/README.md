@@ -36,7 +36,7 @@ folder at `modules/examples/<type>/` containing a worked example of that type.
 | [`system`](./system) | Order Processing | `Modules` and `System Definition`, composing validate/charge/fulfil |
 | [`service`](./service) | Worker Health Service | Lifecycle states, bounded loop, graceful drain |
 | [`component`](./component) | Cache, Rate Limiter, Retry Policy, Circuit Breaker | Contract-bearing resilience components with injected clocks and validated composition |
-| [`resource`](./resource) | Managed Queue | External provider, desired state, reconcile loop, drain |
+| [`resource`](./resource) | Managed Queue, Bucket, Secret Rotation, DNS, Compute Cluster | External providers, desired-state reconciliation, drift reports, injected clocks |
 | [`interface`](./interface) | Paginated Search, Batch, Streaming, Upload, Command Interfaces | Opaque cursors, async batches, event streams, resumable uploads, long-running commands, version negotiation |
 | [`contract`](./contract) | Schema Evolution, Webhook Delivery, Idempotency Key, Cursor Pagination | Guarantees, compatibility windows, breaking-change policies, and family version audit |
 | [`extension`](./extension) | Formatter, Lifecycle Hook, Validator, Provider, Command Extension Points | Hook contracts, host API ranges, deterministic priority, discovery, and invocation |
