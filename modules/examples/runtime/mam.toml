@@ -4,7 +4,7 @@
 [project]
 name = "runtime"
 version = "2.0.0"
-description = "Runtime example folder: a composition root plus canonical .mam/.mam.md modules"
+description = "Runtime examples: sandboxed step runner, DAG workflow runtime, sandbox pool, artifact store, and deterministic scheduler composed into one system"
 license = "MIT"
 authors = ["TCP Ecosystems"]
 

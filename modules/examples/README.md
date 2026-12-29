@@ -40,7 +40,7 @@ folder at `modules/examples/<type>/` containing a worked example of that type.
 | [`interface`](./interface) | Paginated Search, Batch, Streaming, Upload, Command Interfaces | Opaque cursors, async batches, event streams, resumable uploads, long-running commands, version negotiation |
 | [`contract`](./contract) | Schema Evolution, Webhook Delivery, Idempotency Key, Cursor Pagination | Guarantees, compatibility windows, breaking-change policies, and family version audit |
 | [`extension`](./extension) | Formatter, Lifecycle Hook, Validator, Provider, Command Extension Points | Hook contracts, host API ranges, deterministic priority, discovery, and invocation |
-| [`runtime`](./runtime) | Sandboxed Step Runner | Isolation context, compute/output/timeout budgets, lifecycle |
+| [`runtime`](./runtime) | Sandboxed Step Runner, DAG Workflow Runtime, Sandbox Pool, Artifact Store, Scheduler | Isolation context, budgets, lifecycle, deterministic task execution, artifacts, and scheduling |
 | [`package`](./package) | Package Manifest, Lockfile, Publisher, Installer Plan, Compatibility Matrix | Contents, dependency ranges, checksums, install layout, release flows, and upgrade conflicts |
 | [`repository`](./repository) | Content-Addressed Store | Layout, branch strategy, deterministic ids, ownership |
 | [`documentation`](./documentation) | Versioned API Reference, Changelog, Runbook, ADR, Docs Index | Audience, structure, freshness, ownership, release notes, operations, and decision records |
