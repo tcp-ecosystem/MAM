@@ -42,7 +42,7 @@ folder at `modules/examples/<type>/` containing a worked example of that type.
 | [`extension`](./extension) | Formatter, Lifecycle Hook, Validator, Provider, Command Extension Points | Hook contracts, host API ranges, deterministic priority, discovery, and invocation |
 | [`runtime`](./runtime) | Sandboxed Step Runner, DAG Workflow Runtime, Sandbox Pool, Artifact Store, Scheduler | Isolation context, budgets, lifecycle, deterministic task execution, artifacts, and scheduling |
 | [`package`](./package) | Package Manifest, Lockfile, Publisher, Installer Plan, Compatibility Matrix | Contents, dependency ranges, checksums, install layout, release flows, and upgrade conflicts |
-| [`repository`](./repository) | Content-Addressed Store | Layout, branch strategy, deterministic ids, ownership |
+| [`repository`](./repository) | Document Store, Branch/Merge, Release Tag, Pack Index, Audit Log Repositories | Content addressing, layouts, versioning strategy, deterministic ids, ownership, history integrity |
 | [`documentation`](./documentation) | Versioned API Reference, Changelog, Runbook, ADR, Docs Index | Audience, structure, freshness, ownership, release notes, operations, and decision records |
 | [`plugin`](./plugin) | Report Banner Plugin | `Lifecycle`, `Extensions`, `Pointcuts`, intercepting a call site |
 

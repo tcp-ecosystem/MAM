@@ -4,7 +4,7 @@
 [project]
 name = "repository"
 version = "2.0.0"
-description = "Repository example folder: a composition root plus canonical .mam/.mam.md modules"
+description = "Repository examples: content-addressed store, branches/merge, release tags, pack index, and audit log composed into one system"
 license = "MIT"
 authors = ["TCP Ecosystems"]
 
