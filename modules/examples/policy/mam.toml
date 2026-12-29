@@ -4,7 +4,7 @@
 [project]
 name = "policy"
 version = "2.0.0"
-description = "Policy example folder: a composition root plus canonical .mam/.mam.md modules"
+description = "Policy examples: data access, retention, rate/quota, content safety, and RBAC policy modules composed into one system"
 license = "MIT"
 authors = ["TCP Ecosystems"]
 

@@ -32,7 +32,7 @@ folder at `modules/examples/<type>/` containing a worked example of that type.
 | [`memory`](./memory) | Session, Working, Episodic, Preference, Fact Memory | Per-session scoping, TTL, retention, sensitive keys, timeline, preferences, and provenance |
 | [`workflow`](./workflow) | Ledger ETL | `Workflow Definition` and `Step:` blocks, retry on one step |
 | [`team`](./team) | Research Team | Roles, delegation, handoff records, gap reporting |
-| [`policy`](./policy) | Data Access Policy | Ordered allow/deny rules, first match wins, default-deny |
+| [`policy`](./policy) | Data Access, Retention, Rate/Quota, Content Safety, RBAC Policies | Explainable allow/deny rules, redaction, retention deadlines, quotas, risk classification, role authorization |
 | [`system`](./system) | Order Processing | `Modules` and `System Definition`, composing validate/charge/fulfil |
 | [`service`](./service) | Worker Health Service | Lifecycle states, bounded loop, graceful drain |
 | [`component`](./component) | Cache, Rate Limiter, Retry Policy, Circuit Breaker | Contract-bearing resilience components with injected clocks and validated composition |
