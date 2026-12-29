@@ -4,7 +4,7 @@
 [project]
 name = "security-system"
 version = "2.0.0"
-description = "Authorized security reconnaissance system composed from modules"
+description = "Authorized security reconnaissance system composed from recon, analyzer, and reporter modules"
 license = "MIT"
 authors = ["TCP Ecosystems"]
 
