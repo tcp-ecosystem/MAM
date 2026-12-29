@@ -4,7 +4,7 @@
 [project]
 name = "service"
 version = "2.0.0"
-description = "Service example folder: a composition root plus canonical .mam/.mam.md modules"
+description = "Service examples: worker health, webhook delivery, metrics aggregation, cron scheduler, and session lease services composed into one system"
 license = "MIT"
 authors = ["TCP Ecosystems"]
 
