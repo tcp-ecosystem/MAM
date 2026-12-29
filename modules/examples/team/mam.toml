@@ -4,7 +4,7 @@
 [project]
 name = "team"
 version = "2.0.0"
-description = "Team example folder: a composition root plus canonical .mam/.mam.md modules"
+description = "Team examples: research, incident response, code review, support escalation, and sales deal teams composed into one system"
 license = "MIT"
 authors = ["TCP Ecosystems"]
 
